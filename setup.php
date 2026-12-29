@@ -55,8 +55,7 @@ if(!$tfaActivated && isset($_POST['enter-totp-enable']))
 {
 	$secret_key = (string) $_POST['secret_key']; 
 	
-	$totp = intval($_POST['totp']);
-	$totp = (string) $totp;
+	$totp = isset($_POST['totp']) ? trim((string) $_POST['totp']) : '';
 
 	$text = '';
 
@@ -109,8 +108,7 @@ if(!$tfaActivated && isset($_POST['enter-totp-enable']))
 
 if($tfaActivated && isset($_POST['enter-totp-disable']))
 {
-	$totp = intval($_POST['totp']);
-	$totp = (string) $totp;
+	$totp = isset($_POST['totp']) ? trim((string) $_POST['totp']) : '';
 
 	// Start disabling TFA process
 	if($tfa_class->processDisable(USERID, $totp))

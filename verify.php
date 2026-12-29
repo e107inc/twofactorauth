@@ -74,8 +74,7 @@ if(isset($_POST))
 	$user_id = e107::getSession('2fa')->get('user_id');
 
 	// Set $totp, entered by user
-	$totp = intval($_POST['totp']);
-	$totp = (string) $totp;
+	$totp = isset($_POST['totp']) ? trim((string) $_POST['totp']) : '';
 
 	if(isset($_POST['enter-totp-login']))
 	{
