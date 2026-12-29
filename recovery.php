@@ -86,7 +86,7 @@ if(isset($_POST['enter-recovery-code']))
 
 // Display form to enter recovery code
 e107::getMessage()->addInfo(e107::getParser()->toHTML(LAN_2FA_RECOVERYCODE_INSTRUCTIONS, true));
-$text .= $tfa_class->showRecoveryCodeInputForm($action); 
+$text .= $tfa_class->showRecoveryCodeInputForm(); 
 
 
 // Let's render and show it all!

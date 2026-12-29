@@ -15,6 +15,7 @@ define("LAN_2FA_TITLE", "Twee-factor-authenticatie");
 // Verify
 define("LAN_2FA_VERIFY_INSTRUCTIONS", 		"Open de twee-factor-authenticatie app op je apparaat om je authenticatiecode te bekijken en je identiteit te verifiëren."); 
 define("LAN_2FA_ENTER_TOTP_PLACEHOLDER", 	"Voer de 6-cijferige code in"); 
+define("LAN_2FA_FALLBACK_CONTACT", 			"Als je niet de juiste authenticatiecode kunt opgeven, neem dan contact op met de websitebeheerder.");
 define("LAN_2FA_FALLBACK_INSTRUCTIONS", 	"Als je niet de juiste authenticatiecode kunt opgeven, klik dan [hier] om een herstelcode te gebruiken. Mocht dat niet werken, neem dan contact op met de websitebeheerder.");
 define("LAN_2FA_INCORRECT_TOTP", 			"De ingevoerde 6-cijferige code is onjuist! Probeer het opnieuw.");
 

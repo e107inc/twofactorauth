@@ -14,6 +14,8 @@ require_once(e_PLUGIN."twofactorauth/twofactorauth_class.php");
 
 class twofactorauth_event 
 {
+	public $tfa_class;
+
 	function __construct()
 	{
 		$this->tfa_class = new tfa_class();
