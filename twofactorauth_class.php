@@ -89,7 +89,7 @@ class tfa_class
 		e107::getSession('2fa')->set('previous_page', e_REQUEST_URL); // Store the page the user is logging in from
 
 		// Redirect to page to enter TOTP 
-		$url = e107::url('twofactorauth', 'verify'); 
+		$url = $this->getPageUrl('verify'); 
 		e107::redirect($url);
 	}
 
@@ -102,6 +102,18 @@ class tfa_class
 		}
 		
 		return true; 
+	}
+
+	/** Whether e107 keeps guests out for now, in maintenance mode or on a members-only site. */
+	public function isSiteClosed()
+	{
+		return e107::getPref('maintainance_flag') || e107::getPref('membersonly_enabled');
+	}
+
+	/** The address of the page `verify` or `recovery` that works for a guest; on a closed site that is the file itself, because index.php turns guests away. */
+	public function getPageUrl($page)
+	{
+		return e107::url('twofactorauth', $page, array(), array('legacy' => $this->isSiteClosed()));
 	}
 
 	public function showTotpInputForm($action = 'login', $secret = '')

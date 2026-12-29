@@ -8,6 +8,9 @@
  *
  */
 
+$_E107['no_maintenance'] = true;
+$_E107['allow_guest'] = true;
+
 if(!defined('e107_INIT'))
 {
 	require_once(__DIR__.'/../../class2.php');
@@ -64,6 +67,11 @@ e107::lan('twofactorauth', false, true);
 $caption = LAN_2FA_TITLE." - ".LAN_VERIFY;
 e107::title($caption);
 
+if($tfa_class->isSiteClosed())
+{
+	define('e_IFRAME', true);
+}
+
 require_once(HEADERF);
 $text = "";
 
@@ -110,7 +118,7 @@ if(isset($_POST))
 e107::getMessage()->addInfo(e107::getParser()->toHTML(LAN_2FA_VERIFY_INSTRUCTIONS, true));
 $text .= $tfa_class->showTotpInputForm($action); 
 
-$fallback_instructions = str_replace(['[', ']'], ["<a href='".e107::url('twofactorauth', 'recovery')."'>", '</a>'], LAN_2FA_FALLBACK_INSTRUCTIONS);
+$fallback_instructions = str_replace(['[', ']'], ["<a href='".$tfa_class->getPageUrl('recovery')."'>", '</a>'], LAN_2FA_FALLBACK_INSTRUCTIONS);
 
 $text .= '<p class="font-italic">'.$fallback_instructions.'</p>';
 
