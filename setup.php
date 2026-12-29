@@ -50,17 +50,30 @@ $usersettings_url = e107::getUrl()->create('user/myprofile/edit', array('id' => 
 // Check if 2FA is already enabled for current user
 $tfaActivated = $tfa_class->tfaActivated(USERID) ? true : false; 
 
+if(!$tfaActivated)
+{
+	$setup_session = e107::getSession('2fa_setup');
+	$setup_user = 'user_'.USERID;
+
+	if(!isset($_POST['enter-totp-enable']) || !$setup_session->has($setup_user))
+	{
+		$setup_session->set($setup_user, $tfa_library->createSecret());
+	}
+
+	$secret_key = $setup_session->get($setup_user);
+}
+
 // Setting up 2FA
 if(!$tfaActivated && isset($_POST['enter-totp-enable']))
 {
-	$secret_key = (string) $_POST['secret_key']; 
-	
 	$totp = isset($_POST['totp']) ? trim((string) $_POST['totp']) : '';
 
 	$text = '';
 
 	if($tfa_class->processEnable(USERID, $secret_key, $totp))
 	{
+		$setup_session->clear($setup_user);
+
 		e107::getMessage()->addSuccess(e107::getParser()->toHTML(LAN_2FA_ENABLED, true));
 
 		// Check if Recovery Codes functionality is enabled, and if yes, generate new recovery codes
@@ -133,9 +146,6 @@ if($tfaActivated && isset($_POST['enter-totp-disable']))
 // 2FA not setup yet, show instructions 
 if(!$tfaActivated)
 {
-	// Generate Secret Key 
-	$secret = $tfa_library->createSecret(); 
-
 	// Setup label - defaults to SITENAME
 	$label = e107::getPlugPref('twofactorauth', 'tfa_label');
 
@@ -152,14 +162,14 @@ if(!$tfaActivated)
 	
 	e107::getMessage()->addInfo($instructions1);
 
-	$text .= '<div class="d-flex justify-content-center"><img class="center-block" src="' . $tfa_library->getQRCodeImageAsDataUri($label, $secret) . '"></div><br>';
-	$text .= '<p class="text-center font-italic">'.chunk_split($secret, 4, ' ').'</p>';
+	$text .= '<div class="d-flex justify-content-center"><img class="center-block" src="' . $tfa_library->getQRCodeImageAsDataUri($label, $secret_key) . '"></div><br>';
+	$text .= '<p class="text-center font-italic">'.chunk_split($secret_key, 4, ' ').'</p>';
 	$text .= '<p>'.LAN_2FA_ENABLE_INSTRUCTIONS2.'</p>';
 
-	$text .= $tfa_class->showTotpInputForm('enable', $secret); 
+	$text .= $tfa_class->showTotpInputForm('enable'); 
 
 	// TEMP FOR DEV PURPOSES
-	// $correct_totp 	= $tfa_library->getCode($secret);
+	// $correct_totp 	= $tfa_library->getCode($secret_key);
 	// $text 			.= $correct_totp; 
 
 }
