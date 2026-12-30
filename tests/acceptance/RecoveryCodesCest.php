@@ -27,6 +27,18 @@ class RecoveryCodesCest extends TwoFactorAuthTest
 		}
 	}
 
+	public function aCodeMayBePastedWithSpacesAroundIt(AcceptanceTester $I)
+	{
+		$alice = $this->haveMemberWithTwoFactor($I, 'alice');
+		$this->submitLoginForm($I, 'alice');
+		$this->followLinkAndEnterRecoveryCode($I, ' '.$alice['recovery'][0].' ');
+		$I->seeSignedInAs('alice');
+
+		$I->amOnPage(self::SETUP);
+		$this->enterRecoveryCode($I, ' '.$alice['recovery'][1].' ');
+		$I->see('has been succesfully disabled');
+	}
+
 	public function theRecoveryPageIsClosedWhereTheyAreOff(AcceptanceTester $I)
 	{
 		$alice = $this->haveMemberWithTwoFactor($I, 'alice');

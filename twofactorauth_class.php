@@ -516,6 +516,7 @@ class tfa_class
 		// Retrieve array from DB and unserialize
 		$codes_serialized = e107::getUserExt()->get($user_id, tfa_secret::RECOVERY_CODES_FIELD);
 		$codes = $this->unpackRecoveryCodes($codes_serialized);
+		$recovery_code = trim($recovery_code);
 
 		// Start looping through
 		foreach ($codes as $key => $hash) 

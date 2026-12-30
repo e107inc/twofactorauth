@@ -122,7 +122,7 @@ if(!$tfaActivated && isset($_POST['enter-totp-enable']))
 if($tfaActivated && (isset($_POST['enter-totp-disable']) || isset($_POST['enter-recovery-code'])))
 {
 	$totp = isset($_POST['totp']) ? trim((string) $_POST['totp']) : '';
-	$recovery_code = isset($_POST['recovery-code']) ? trim((string) $_POST['recovery-code']) : '';
+	$recovery_code = isset($_POST['recovery-code']) ? (string) $_POST['recovery-code'] : '';
 
 	// Start disabling TFA process
 	if(isset($_POST['enter-recovery-code']) ? $tfa_class->disableWithRecoveryCode(USERID, $recovery_code) : $tfa_class->processDisable(USERID, $totp))
