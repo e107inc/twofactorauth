@@ -27,7 +27,12 @@ define("LAN_2FA_RECOVERY_CODE_USED_VALID_2", 		"You have [x] recovery codes rema
 define("LAN_2FA_RECOVERY_CODE_USED_INVALID_TITLE", 	"Failed attempt to use Two Factor Authenthication Recovery Code");
 define("LAN_2FA_RECOVERY_CODE_USED_INVALID_1", 		"Someone just tried to login to your account (at [x]) using a Two Factor Authenthication Recovery Code. This attempt was unsuccessful. Their IP address ([y]) will be banned automatically should the attempts continue.");
 define("LAN_2FA_RECOVERY_CODE_USED_INVALID_2", 		"There is no action needed on your part. If the issue persists, please contact the website administrator.");
-define("LAN_2FA_RECOVERY_CODE_REACHED_FAILLIMIT", 	"TwoFactorAuth: More than [x] failed attempts to login using a recovery code.");
+define("LAN_2FA_RECOVERY_CODE_DISABLE_VALID_TITLE", 	"Two Factor Authentication disabled with a recovery code");
+define("LAN_2FA_RECOVERY_CODE_DISABLE_VALID_1", 	"One of your recovery codes was just used (at [x], from IP address [y]) to disable Two Factor Authentication for your account. Your password alone is now enough to sign in, and your other recovery codes no longer work.");
+define("LAN_2FA_RECOVERY_CODE_DISABLE_VALID_2", 	"If this was not you, somebody else is using your account: change your password and contact the website administrator immediately! If this was you, you can enable Two Factor Authentication again in your settings, and you will get new recovery codes.");
+define("LAN_2FA_RECOVERY_CODE_DISABLE_INVALID_1", 	"Somebody who is signed in to your account just tried (at [x]) to disable Two Factor Authentication with a wrong recovery code. Their IP address ([y]) will be banned automatically should the attempts continue.");
+define("LAN_2FA_RECOVERY_CODE_DISABLE_INVALID_2", 	"If this was not you, somebody else is using your account: change your password and contact the website administrator immediately! If this was you, you can ignore this email.");
+define("LAN_2FA_RECOVERY_CODE_REACHED_FAILLIMIT", 	"TwoFactorAuth: More than [x] failed attempts to use a recovery code.");
 define("LAN_2FA_RECOVERYCODES_NOT_GENERATED_YET", 	"There are no recovery codes set yet. Please disable and re-enable Two Factor Authentication to generate them."); 
 
 // Wrong codes

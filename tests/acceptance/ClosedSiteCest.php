@@ -27,7 +27,7 @@ class ClosedSiteCest extends TwoFactorAuthTest
 	{
 		$boss = $this->haveAnAdministratorAtTheCodePageDuringMaintenance($I);
 
-		$this->enterRecoveryCode($I, $boss['recovery'][0]);
+		$this->followLinkAndEnterRecoveryCode($I, $boss['recovery'][0]);
 
 		$this->seeTheAdminArea($I);
 	}
@@ -45,7 +45,7 @@ class ClosedSiteCest extends TwoFactorAuthTest
 	{
 		$alice = $this->haveAMemberAtTheCodePageOfAMembersOnlySite($I);
 
-		$this->enterRecoveryCode($I, $alice['recovery'][0]);
+		$this->followLinkAndEnterRecoveryCode($I, $alice['recovery'][0]);
 
 		$I->seeSignedInAs('alice');
 	}
@@ -98,8 +98,7 @@ class ClosedSiteCest extends TwoFactorAuthTest
 		$I->click('here', 'p.font-italic');
 		$I->seeCurrentSiteUrlEquals('/tfa/recovery');
 		$I->seeElement('.navbar');
-		$I->fillField('recovery-code', $alice['recovery'][0]);
-		$I->click('button[name=enter-recovery-code]');
+		$this->enterRecoveryCode($I, $alice['recovery'][0]);
 		$I->seeSignedInAs('alice');
 	}
 
@@ -133,12 +132,5 @@ class ClosedSiteCest extends TwoFactorAuthTest
 		$I->amOnPage('/e107_admin/admin.php');
 		$I->dontSeeElement('input[name=authpass]');
 		$I->see('boss');
-	}
-
-	private function enterRecoveryCode(AcceptanceTester $I, string $code): void
-	{
-		$I->click('here', 'p.font-italic');
-		$I->fillField('recovery-code', $code);
-		$I->click('button[name=enter-recovery-code]');
 	}
 }

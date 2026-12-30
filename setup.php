@@ -119,27 +119,22 @@ if(!$tfaActivated && isset($_POST['enter-totp-enable']))
 	}
 }
 
-if($tfaActivated && isset($_POST['enter-totp-disable']))
+if($tfaActivated && (isset($_POST['enter-totp-disable']) || isset($_POST['enter-recovery-code'])))
 {
 	$totp = isset($_POST['totp']) ? trim((string) $_POST['totp']) : '';
+	$recovery_code = isset($_POST['recovery-code']) ? trim((string) $_POST['recovery-code']) : '';
 
 	// Start disabling TFA process
-	if($tfa_class->processDisable(USERID, $totp))
+	if(isset($_POST['enter-recovery-code']) ? $tfa_class->disableWithRecoveryCode(USERID, $recovery_code) : $tfa_class->processDisable(USERID, $totp))
 	{
 		e107::getMessage()->addSuccess(e107::getParser()->toHTML(LAN_2FA_DISABLED, true));
 		
 		$text = "<a class='btn btn-primary' href='".$usersettings_url."'>".LAN_2FA_RETURN_USERSETTINGS."</a>.";
-	}
-	// Eror during disabling, see logs, show form again
-	else
-	{
-		e107::getMessage()->addInfo(e107::getParser()->toHTML(LAN_2FA_DISABLE_INSTRUCTIONS, true));
-		$text .= $tfa_class->showTotpInputForm('disable'); 
-	}
 
-	e107::getRender()->tablerender($caption, e107::getMessage()->render().$text);
-	require_once(FOOTERF);
-	exit;  
+		e107::getRender()->tablerender($caption, e107::getMessage()->render().$text);
+		require_once(FOOTERF);
+		exit;  
+	}
 }
 
 
@@ -178,6 +173,16 @@ else
 {
 	e107::getMessage()->addInfo(e107::getParser()->toHTML(LAN_2FA_DISABLE_INSTRUCTIONS, true));
 	$text .= $tfa_class->showTotpInputForm('disable'); 
+
+	if($tfa_class->canDisableWithRecoveryCode(USERID))
+	{
+		$text .= '<br><p>'.defset('LAN_2FA_DISABLE_RECOVERYCODE', "If you have lost your authenticator app, enter one of your recovery codes instead. If that does not work, please contact the website administrator.").'</p>';
+		$text .= $tfa_class->showRecoveryCodeInputForm('disable');
+	}
+	else
+	{
+		$text .= '<br><p class="font-italic">'.defset('LAN_2FA_FALLBACK_CONTACT').'</p>';
+	}
 }
 
 // Let's render and show it all!

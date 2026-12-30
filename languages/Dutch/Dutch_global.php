@@ -27,7 +27,12 @@ define("LAN_2FA_RECOVERY_CODE_USED_VALID_2", 		"Je hebt nog [x] herstelcodes ove
 define("LAN_2FA_RECOVERY_CODE_USED_INVALID_TITLE", 	"Mislukte poging om een twee-factor-authenticatie herstelcode te gebruiken");
 define("LAN_2FA_RECOVERY_CODE_USED_INVALID_1", 		"Iemand heeft zojuist (op [x]) geprobeerd om met een twee-factor-authenticatie herstelcode in te loggen op jouw account. Deze poging was niet succesvol. Het IP adres ([y]) zal automatisch worden geblokkeerd als deze pogingen worden doorgezet.");
 define("LAN_2FA_RECOVERY_CODE_USED_INVALID_2", 		"Er is geen actie van jou nodig. Neem contact op met de websitebeheerder als de pogingen door blijven gaan.");
-define("LAN_2FA_RECOVERY_CODE_REACHED_FAILLIMIT", 	"TwoFactorAuth: Meer dan [x] mislukte pogingen om in te loggen met een herstelcode.");
+define("LAN_2FA_RECOVERY_CODE_DISABLE_VALID_TITLE", 	"Twee-factor-authenticatie uitgeschakeld met een herstelcode");
+define("LAN_2FA_RECOVERY_CODE_DISABLE_VALID_1", 	"Een van je herstelcodes is zojuist (op [x], vanaf het IP adres [y]) gebruikt om twee-factor-authenticatie voor jouw account uit te schakelen. Alleen je wachtwoord is nu genoeg om in te loggen, en je andere herstelcodes werken niet meer.");
+define("LAN_2FA_RECOVERY_CODE_DISABLE_VALID_2", 	"Als je dit niet zelf hebt gedaan, dan gebruikt iemand anders je account: wijzig je wachtwoord en neem direct contact op met de websitebeheerder! Als je dit wel zelf hebt gedaan, dan kun je twee-factor-authenticatie weer inschakelen in je instellingen. Je krijgt dan nieuwe herstelcodes.");
+define("LAN_2FA_RECOVERY_CODE_DISABLE_INVALID_1", 	"Iemand die is ingelogd op jouw account heeft zojuist (op [x]) geprobeerd om twee-factor-authenticatie uit te schakelen met een onjuiste herstelcode. Het IP adres ([y]) zal automatisch worden geblokkeerd als deze pogingen worden doorgezet.");
+define("LAN_2FA_RECOVERY_CODE_DISABLE_INVALID_2", 	"Als je dit niet zelf hebt gedaan, dan gebruikt iemand anders je account: wijzig je wachtwoord en neem direct contact op met de websitebeheerder! Als je dit wel zelf hebt gedaan, dan kun je deze e-mail negeren.");
+define("LAN_2FA_RECOVERY_CODE_REACHED_FAILLIMIT", 	"TwoFactorAuth: Meer dan [x] mislukte pogingen om een herstelcode te gebruiken.");
 define("LAN_2FA_RECOVERYCODES_NOT_GENERATED_YET", 	"Er zijn nog geen herstelcodes aangemaakt. Schakel twee-factor-authenticatie uit en weer in om deze te genereren.");
 
 // Onjuiste codes

@@ -113,64 +113,62 @@ class twofactorauth_event
 
 	function recovery_code_used($data, $eventname)
 	{
-		$tfa = new tfa_class();
-		$this->tfa_class->tfaDebug(__LINE__." ".__FILE__.": Start recovery code notification");
+		$this->tfa_class->tfaDebug(__LINE__." ".__FILE__.": Start recovery code notification. The code was ".($data["valid"] ? "valid" : "invalid"));
 
-		$userdata = e107::user($data['user_id']); 
+		$isDisabling = isset($data["action"]) && $data["action"] === 'disable';
 
-		//$message = print_a($data, true);
-		//$message .= print_a($userdata, true);
-
-		$timestamp = e107::getDate()->convert_date(time(), 'long');
-
-		$message = '';
-
-		// Recovery was valid
-		if($data["valid"])
+		if($data["valid"] && $isDisabling)
 		{
-			$this->tfa_class->tfaDebug(__LINE__." ".__FILE__.": Recovery code was valid");
-
-			$subject = LAN_2FA_RECOVERY_CODE_USED_VALID_TITLE;
-
-			$message .= e107::getParser()->lanVars(LAN_2FA_RECOVERY_CODE_USED_VALID_1, array('x' => $timestamp, 'y'=> $data["user_ip"]), true);
-			$message .= "<br><br>";
-			$message .= e107::getParser()->lanVars(LAN_2FA_RECOVERY_CODE_USED_VALID_2, array('x'=> $data["remaining"]), true);
+			$this->send_notification($data,
+				defset('LAN_2FA_RECOVERY_CODE_DISABLE_VALID_TITLE', "Two Factor Authentication disabled with a recovery code"),
+				defset('LAN_2FA_RECOVERY_CODE_DISABLE_VALID_1', "One of your recovery codes was just used (at [x], from IP address [y]) to disable Two Factor Authentication for your account. Your password alone is now enough to sign in, and your other recovery codes no longer work."),
+				defset('LAN_2FA_RECOVERY_CODE_DISABLE_VALID_2', "If this was not you, somebody else is using your account: change your password and contact the website administrator immediately! If this was you, you can enable Two Factor Authentication again in your settings, and you will get new recovery codes.")
+			);
 		}
-		// Recovery code was invalid
+		elseif($data["valid"])
+		{
+			$this->send_notification($data,
+				LAN_2FA_RECOVERY_CODE_USED_VALID_TITLE,
+				LAN_2FA_RECOVERY_CODE_USED_VALID_1,
+				e107::getParser()->lanVars(LAN_2FA_RECOVERY_CODE_USED_VALID_2, array('x'=> $data["remaining"]), true)
+			);
+		}
+		elseif($isDisabling)
+		{
+			$this->send_notification($data,
+				LAN_2FA_RECOVERY_CODE_USED_INVALID_TITLE,
+				defset('LAN_2FA_RECOVERY_CODE_DISABLE_INVALID_1', "Somebody who is signed in to your account just tried (at [x]) to disable Two Factor Authentication with a wrong recovery code. Their IP address ([y]) will be banned automatically should the attempts continue."),
+				defset('LAN_2FA_RECOVERY_CODE_DISABLE_INVALID_2', "If this was not you, somebody else is using your account: change your password and contact the website administrator immediately! If this was you, you can ignore this email.")
+			);
+		}
 		else
 		{
-			$this->tfa_class->tfaDebug(__LINE__." ".__FILE__.": Recovery code was invalid");
-
-			$subject = LAN_2FA_RECOVERY_CODE_USED_INVALID_TITLE; 
-
-			$message .= e107::getParser()->lanVars(LAN_2FA_RECOVERY_CODE_USED_INVALID_1, array('x' => $timestamp, 'y'=> $data["user_ip"]), true);
-			$message .= "<br><br>";
-			$message .= LAN_2FA_RECOVERY_CODE_USED_INVALID_2;
+			$this->send_notification($data,
+				LAN_2FA_RECOVERY_CODE_USED_INVALID_TITLE,
+				LAN_2FA_RECOVERY_CODE_USED_INVALID_1,
+				LAN_2FA_RECOVERY_CODE_USED_INVALID_2
+			);
 		}
-
-
-		$this->send_notification($userdata, $subject, $message);
 
 		$this->tfa_class->tfaDebug(__LINE__." ".__FILE__.": Recovery code notification email sent");
 	}
 
 	function wrong_codes($data, $eventname)
 	{
-		$subject = defset('LAN_2FA_WRONG_CODES_TITLE', "Wrong Two Factor Authentication codes for your account");
-
-		$message = e107::getParser()->lanVars(
+		$this->send_notification($data,
+			defset('LAN_2FA_WRONG_CODES_TITLE', "Wrong Two Factor Authentication codes for your account"),
 			defset('LAN_2FA_WRONG_CODES_1', "Several wrong 6-digit codes have been entered for your account within a day, the last one at [x] from IP address [y]. After too many of them, no codes are accepted for a while."),
-			array('x' => e107::getDate()->convert_date(time(), 'long'), 'y' => $data["user_ip"]),
-			true
+			defset('LAN_2FA_WRONG_CODES_2', "If this was not you, somebody else may know your password. Please change it as soon as possible.")
 		);
-		$message .= "<br><br>";
-		$message .= defset('LAN_2FA_WRONG_CODES_2', "If this was not you, somebody else may know your password. Please change it as soon as possible.");
-
-		$this->send_notification(e107::user($data['user_id']), $subject, $message);
 	}
 
-	private function send_notification($userdata, $subject, $message)
+	/** @param string $event what happened, with [x] for the time and [y] for the address */
+	private function send_notification($data, $subject, $event, $advice)
 	{
+		$userdata = e107::user($data['user_id']);
+		$time = e107::getDate()->convert_date(time(), 'long');
+		$message = e107::getParser()->lanVars($event, array('x' => $time, 'y' => $data["user_ip"]), true)."<br><br>".$advice;
+
 		$eml = array(
 			'subject' 		=> $subject,
 			'sender_name'	=> SITENAME,

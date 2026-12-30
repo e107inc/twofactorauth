@@ -15,6 +15,9 @@ define("LAN_2FA_PREFS_ACTIVE_HELP", 	"Allows to Two Factor Authentication on or 
 define("LAN_2FA_PREFS_RECOVERY_CODES", 		"Recovery Codes");
 define("LAN_2FA_PREFS_RECOVERY_CODES_HELP", "Allows a user to use a one-time recovery code to login.");
 
+define("LAN_2FA_PREFS_RECOVERY_CODES_DISABLE", 		"Allow disabling Two Factor Authentication with a Recovery Code");
+define("LAN_2FA_PREFS_RECOVERY_CODES_DISABLE_HELP", 	"Allows a user who has lost their authenticator app to disable Two Factor Authentication with a recovery code. If this is off, they need an administrator. It has no effect while Recovery Codes are off.");
+
 define("LAN_2FA_PREFS_RECOVERY_CODES_ATTEMPTS", 		"Recovery Codes Attempts");
 define("LAN_2FA_PREFS_RECOVERY_CODES_ATTEMPTS_HELP", 	"The amount of tries a user can have to enter a valid recovery code within 24 hours. After this limit is reached, the IP will be automatically banned.");
 

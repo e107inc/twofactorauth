@@ -36,14 +36,16 @@ class PreferencesCest extends TwoFactorAuthTest
 		$I->seeElement('a[href*="recovery"]');
 		$this->enterCode($I, $this->codeFor($alice['key']), 'enter-totp-login');
 		$I->seeSignedInAs('alice');
+		$I->amOnPage(self::SETUP);
+		$I->seeElement('input[name=recovery-code]');
 
 		$I->resetAllCookies();
 		$I->loginAsDelegatedAdmin('boss', '0');
 		$I->amOnPage(self::PREFS);
-		$I->seeInFormFields(self::FORM, array('tfa_active' => '1', 'tfa_recoverycodes' => '1', 'tfa_recoverycodesattempts' => '3'));
+		$I->seeInFormFields(self::FORM, array('tfa_active' => '1', 'tfa_recoverycodes' => '1', 'tfa_recoverycodesdisable' => '1', 'tfa_recoverycodesattempts' => '3'));
 
-		$I->submitForm(self::FORM, array('tfa_active' => '0'), 'etrigger_save');
-		$I->seeInFormFields(self::FORM, array('tfa_active' => '0', 'tfa_recoverycodes' => '1', 'tfa_recoverycodesattempts' => '3'));
+		$I->submitForm(self::FORM, array('tfa_active' => '0', 'tfa_recoverycodesdisable' => '0'), 'etrigger_save');
+		$I->seeInFormFields(self::FORM, array('tfa_active' => '0', 'tfa_recoverycodes' => '1', 'tfa_recoverycodesdisable' => '0', 'tfa_recoverycodesattempts' => '3'));
 	}
 
 	public function aPluginThatIsNotInstalledAsksForNoCode(AcceptanceTester $I)

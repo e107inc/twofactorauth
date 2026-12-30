@@ -16,6 +16,7 @@
 	<pluginPrefs>
 		<pref name="tfa_active">1</pref>
 		<pref name="tfa_recoverycodes">1</pref>
+		<pref name="tfa_recoverycodesdisable">1</pref>
 		<pref name="tfa_recoverycodesattempts">3</pref>
 		<pref name="tfa_debug">0</pref>
 		<pref name="tfa_label"></pref>

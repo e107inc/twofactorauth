@@ -153,6 +153,14 @@ class twofactorauth_ui extends e_admin_ui
 				'help'			=> LAN_2FA_PREFS_RECOVERY_CODES_HELP, 
 				'writeParms'	=> array()
 			),
+			'tfa_recoverycodesdisable' => array(
+				'title'			=> '', 
+				'tab'			=> 0, 
+				'type'			=> 'boolean', 
+				'data' 			=> 'int', 
+				'help'			=> '', 
+				'writeParms'	=> array()
+			),
 			'tfa_recoverycodesattempts' => array(
 				'title'			=> LAN_2FA_PREFS_RECOVERY_CODES_ATTEMPTS, 
 				'tab'			=> 0, 
@@ -189,7 +197,11 @@ class twofactorauth_ui extends e_admin_ui
 			e107::getPlugConfig('twofactorauth')
 				->add('tfa_active', 1)
 				->add('tfa_recoverycodes', 1)
+				->add('tfa_recoverycodesdisable', 1)
 				->add('tfa_recoverycodesattempts', 3);
+
+			$this->prefs['tfa_recoverycodesdisable']['title'] = defset('LAN_2FA_PREFS_RECOVERY_CODES_DISABLE', "Allow disabling Two Factor Authentication with a Recovery Code");
+			$this->prefs['tfa_recoverycodesdisable']['help'] = defset('LAN_2FA_PREFS_RECOVERY_CODES_DISABLE_HELP', "Allows a user who has lost their authenticator app to disable Two Factor Authentication with a recovery code. If this is off, they need an administrator. It has no effect while Recovery Codes are off.");
 
 			$this->listQry = "
 				SELECT u.user_id, u.user_name 
