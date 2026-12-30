@@ -33,7 +33,7 @@ define("LAN_2FA_RECOVERYCODES_NOT_GENERATED_YET", 	"Er zijn nog geen herstelcode
 // Onjuiste codes
 define("LAN_2FA_WRONG_CODES_TITLE", 	"Onjuiste codes voor twee-factor-authenticatie op jouw account");
 define("LAN_2FA_WRONG_CODES_1", 		"Er zijn binnen een dag meerdere onjuiste 6-cijferige codes ingevoerd voor jouw account, de laatste op [x] vanaf het IP adres [y]. Na te veel onjuiste codes worden er een tijdje geen codes geaccepteerd.");
-define("LAN_2FA_WRONG_CODES_2", 		"Als je dit niet zelf hebt gedaan, dan kent iemand anders je wachtwoord. Wijzig het zo snel mogelijk.");
+define("LAN_2FA_WRONG_CODES_2", 		"Als je dit niet zelf hebt gedaan, dan kent iemand anders misschien je wachtwoord. Wijzig het zo snel mogelijk.");
 
 // Sign-in
 define("LAN_2FA_SIGNIN_EXPIRED", "Je inlogpoging is verlopen. Log opnieuw in.");

@@ -143,7 +143,7 @@ class twofactorauth_event
 			true
 		);
 		$message .= "<br><br>";
-		$message .= defset('LAN_2FA_WRONG_CODES_2', "If this was not you, somebody else knows your password. Please change it as soon as possible.");
+		$message .= defset('LAN_2FA_WRONG_CODES_2', "If this was not you, somebody else may know your password. Please change it as soon as possible.");
 
 		$this->send_notification(e107::user($data['user_id']), $subject, $message);
 	}

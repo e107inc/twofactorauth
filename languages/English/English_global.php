@@ -33,7 +33,7 @@ define("LAN_2FA_RECOVERYCODES_NOT_GENERATED_YET", 	"There are no recovery codes 
 // Wrong codes
 define("LAN_2FA_WRONG_CODES_TITLE", 	"Wrong Two Factor Authentication codes for your account");
 define("LAN_2FA_WRONG_CODES_1", 		"Several wrong 6-digit codes have been entered for your account within a day, the last one at [x] from IP address [y]. After too many of them, no codes are accepted for a while.");
-define("LAN_2FA_WRONG_CODES_2", 		"If this was not you, somebody else knows your password. Please change it as soon as possible.");
+define("LAN_2FA_WRONG_CODES_2", 		"If this was not you, somebody else may know your password. Please change it as soon as possible.");
 
 // Sign-in
 define("LAN_2FA_SIGNIN_EXPIRED", "Your sign-in has expired. Please sign in again.");
