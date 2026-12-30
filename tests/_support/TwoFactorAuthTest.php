@@ -13,6 +13,9 @@ abstract class TwoFactorAuthTest
 {
 	const SETUP = '/e107_plugins/twofactorauth/setup.php';
 
+	/** @var int[] the time step of the last code that {@see TwoFactorAuthTest::codeFor()} gave for each key */
+	private $steps = array();
+
 	public function _before(AcceptanceTester $I)
 	{
 		$I->havePluginInstalled('twofactorauth');
@@ -35,7 +38,7 @@ abstract class TwoFactorAuthTest
 	{
 		$id = $I->haveMember($name, $name, $row);
 		$I->loginAsMember($name, $name);
-		$key = $this->switchOn($I);
+		$key = $this->switchOn($I, $name);
 		preg_match_all('/\b[0-9A-Z]{4}(?:-[0-9A-Z]{4}){3}\b/', $I->grabPageSource(), $recovery);
 		$I->resetAllCookies();
 
@@ -56,21 +59,29 @@ abstract class TwoFactorAuthTest
 		return str_replace(' ', '', $I->grabTextFrom('p.font-italic'));
 	}
 
-	/** What an authenticator app that holds $key shows now. */
+	/** What an authenticator app that holds $key shows about now. Each call gives a later code, up to four within half a minute, because the plugin accepts each one once. */
 	protected function codeFor(string $key): string
 	{
-		return (new TwoFactorAuth(new EndroidQrCodeProvider()))->getCode($key);
+		$this->steps[$key] = max(intdiv(time(), 30) - 1, ($this->steps[$key] ?? 0) + 1);
+
+		return (new TwoFactorAuth(new EndroidQrCodeProvider()))->getCode($key, $this->steps[$key] * 30);
 	}
 
-	/** @return string the key of the member who is signed in */
-	protected function switchOn(AcceptanceTester $I): string
+	/** @return string the key of $name, who is signed in */
+	protected function switchOn(AcceptanceTester $I, string $name): string
 	{
 		$I->amOnPage(self::SETUP);
 		$key = $this->grabKey($I);
-		$this->enterCode($I, $this->codeFor($key), 'enter-totp-enable');
+		$this->enterFirstCode($I, $this->codeFor($key), $name);
 		$I->see('has been succesfully enabled');
 
 		return $key;
+	}
+
+	protected function enterFirstCode(AcceptanceTester $I, string $code, string $password): void
+	{
+		$I->fillField('currentpassword', $password);
+		$this->enterCode($I, $code, 'enter-totp-enable');
 	}
 
 	protected function enterCode(AcceptanceTester $I, string $code, string $button): void

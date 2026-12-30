@@ -27,6 +27,23 @@ class RecoveryCodesCest extends TwoFactorAuthTest
 		}
 	}
 
+	public function theRecoveryPageIsClosedWhereTheyAreOff(AcceptanceTester $I)
+	{
+		$alice = $this->haveMemberWithTwoFactor($I, 'alice');
+		$I->havePluginPrefUntilAfter('twofactorauth', 'tfa_recoverycodes', 0);
+		$I->resetAllCookies();
+		$this->submitLoginForm($I, 'alice');
+
+		$I->sendPostRequest('/e107_plugins/twofactorauth/recovery.php', array(
+			'recovery-code'       => $alice['recovery'][0],
+			'enter-recovery-code' => '1',
+			'e-token'             => $I->grabToken(),
+		));
+
+		$I->amOnPage('/e107_plugins/twofactorauth/verify.php');
+		$I->seeElement('button[name=enter-totp-login]');
+	}
+
 	public function theSettingsPageMissesRecoveryCodesOnlyWhereTheyAreOn(AcceptanceTester $I)
 	{
 		$this->haveMemberWithoutRecoveryCodes($I, 'alice');
@@ -58,7 +75,7 @@ class RecoveryCodesCest extends TwoFactorAuthTest
 		$this->switchOffAsAdministrator($I, $alice['id']);
 
 		$I->loginAsMember('alice', 'alice');
-		$this->switchOn($I);
+		$this->switchOn($I, 'alice');
 		$this->switchOffAsAdministrator($I, $alice['id']);
 	}
 
@@ -89,6 +106,6 @@ class RecoveryCodesCest extends TwoFactorAuthTest
 		$this->enterCode($I, $this->codeFor($member['key']), 'enter-totp-disable');
 		$I->see('has been succesfully disabled');
 
-		return array('key' => $this->switchOn($I)) + $member;
+		return array('key' => $this->switchOn($I, $name)) + $member;
 	}
 }

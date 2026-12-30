@@ -26,11 +26,11 @@ if (!e107::isInstalled('twofactorauth'))
 require_once(e_PLUGIN."twofactorauth/twofactorauth_class.php");
 $tfa_class = new tfa_class();
 
-$session_user_id 		= e107::getSession('2fa')->get('user_id');
-$session_previous_page 	= e107::getSession('2fa')->get('previous_page');
+$session_user_id 		= $tfa_class->getPending()->getUserId();
+$retry_page 			= USER ? '' : $tfa_class->getRetryPage();
 
 // No need to access this file directly or when already logged in. 
-if(empty($session_user_id) || USER)
+if((empty($session_user_id) && $retry_page === '') || USER)
 {
 	$tfa_class->tfaDebug(__LINE__." ".__FILE__.": session_user_id: ".$session_user_id);
 
@@ -52,22 +52,14 @@ if(empty($session_user_id) || USER)
 }
 
 // Check action
-if(str_contains($session_previous_page, 'fpw.php')) 
-{
-	$action = 'fpw';
-}
-else
-{
-	$action = 'login';
-}
-;
+$action = $tfa_class->getPending()->isSignIn() ? 'login' : 'fpw';
 
 // Load LAN files
 e107::lan('twofactorauth', false, true);
 $caption = LAN_2FA_TITLE." - ".LAN_VERIFY;
 e107::title($caption);
 
-if($tfa_class->isSiteClosed())
+if($tfa_class->isSiteClosed() || $retry_page !== '')
 {
 	define('e_IFRAME', true);
 }
@@ -75,11 +67,21 @@ if($tfa_class->isSiteClosed())
 require_once(HEADERF);
 $text = "";
 
+if($retry_page !== '')
+{
+	e107::getMessage()->addWarning($tfa_class->getRetryMessage());
+	$text = "<p><a class='btn btn-primary' href='".e107::getParser()->toAttribute($retry_page)."'>".LAN_LOGIN."</a></p>";
+	e107::getRender()->tablerender($caption, e107::getMessage()->render().$text);
+
+	require_once(FOOTERF);
+	exit;
+}
+
 // Process TOTP code and verify against secret key
 if(isset($_POST))
 {
 	// Retrieve user ID from session 
-	$user_id = e107::getSession('2fa')->get('user_id');
+	$user_id = $session_user_id;
 
 	// Set $totp, entered by user
 	$totp = isset($_POST['totp']) ? trim((string) $_POST['totp']) : '';
@@ -88,7 +90,7 @@ if(isset($_POST))
 	{
 		if(!$tfa_class->processLogin($user_id, $totp))
 		{
-			e107::getMessage()->addError(LAN_2FA_INCORRECT_TOTP); 
+			e107::getMessage()->addError($tfa_class->getCodeError()); 
 		}
 	}
 
@@ -98,7 +100,7 @@ if(isset($_POST))
 
 		if(!$tfa_class->processFpw($user_id, $totp))
 		{
-			e107::getMessage()->addError(LAN_2FA_INCORRECT_TOTP); 
+			e107::getMessage()->addError($tfa_class->getCodeError()); 
 		}
 		// else
 		// {
@@ -120,7 +122,7 @@ $text .= $tfa_class->showTotpInputForm($action);
 
 $fallback_instructions = defset('LAN_2FA_FALLBACK_CONTACT');
 
-if(e107::getPlugPref('twofactorauth', 'tfa_recoverycodes'))
+if($tfa_class->usesRecoveryCodes())
 {
 	$fallback_instructions = str_replace(['[', ']'], ["<a href='".$tfa_class->getPageUrl('recovery')."'>", '</a>'], LAN_2FA_FALLBACK_INSTRUCTIONS);
 }

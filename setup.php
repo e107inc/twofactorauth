@@ -70,14 +70,14 @@ if(!$tfaActivated && isset($_POST['enter-totp-enable']))
 
 	$text = '';
 
-	if($tfa_class->processEnable(USERID, $secret_key, $totp))
+	if($tfa_class->enableWithPassword(USERID, $secret_key, $totp, isset($_POST['currentpassword']) ? (string) $_POST['currentpassword'] : ''))
 	{
 		$setup_session->clear($setup_user);
 
 		e107::getMessage()->addSuccess(e107::getParser()->toHTML(LAN_2FA_ENABLED, true));
 
 		// Check if Recovery Codes functionality is enabled, and if yes, generate new recovery codes
-		if(e107::getPlugPref('twofactorauth', 'tfa_recoverycodes'))
+		if($tfa_class->usesRecoveryCodes())
 		{
 			if($recovery_codes = $tfa_class->generateRecoveryCodes(USERID))
 			{

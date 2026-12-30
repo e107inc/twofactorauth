@@ -12,8 +12,92 @@ e107_require_once(e_PLUGIN.'twofactorauth/vendor/autoload.php');
 use \RobThree\Auth\TwoFactorAuth;
 use \RobThree\Auth\Providers\Qr\EndroidQrCodeProvider;
 
+require_once(__DIR__.'/tfa_secret.php');
+require_once(__DIR__.'/tfa_attempts.php');
+require_once(__DIR__.'/tfa_pending.php');
+
 class tfa_class
 {
+	private $secrets;
+	private $attempts;
+	private $pending;
+	private $codeError = '';
+
+	/** @return tfa_secret */
+	public function getSecrets()
+	{
+		if($this->secrets === null)
+		{
+			$this->secrets = new tfa_secret(e107::getDb('twofactorauth'));
+		}
+
+		return $this->secrets;
+	}
+
+	/** @return bool whether the site has recovery codes: not switched off in the preferences, and with the field for them in place */
+	public function usesRecoveryCodes()
+	{
+		return e107::getPlugPref('twofactorauth', 'tfa_recoverycodes', 1) && $this->getSecrets()->hasField(tfa_secret::RECOVERY_CODES_FIELD);
+	}
+
+	private function getAttempts()
+	{
+		if($this->attempts === null)
+		{
+			$db = e107::getDb('twofactorauth');
+			$db->setLanguage('');
+
+			$this->attempts = new tfa_attempts($db, e107::getIPHandler()->getIP());
+		}
+
+		return $this->attempts;
+	}
+
+	/** @return tfa_pending */
+	public function getPending()
+	{
+		if($this->pending === null)
+		{
+			$this->pending = new tfa_pending(e107::getSession('2fa'), e107::getDb());
+		}
+
+		return $this->pending;
+	}
+
+	/** @return string the page to sign in on again if the visitor's sign-in has expired or failed, otherwise '' */
+	public function getRetryPage()
+	{
+		if(!$this->getPending()->hasFailed() && !$this->getPending()->hasExpired())
+		{
+			return '';
+		}
+
+		return $this->getPending()->getPage() ? $this->getPending()->getPage() : e_LOGIN;
+	}
+
+	/** @return string */
+	public function getRetryMessage()
+	{
+		if($this->getPending()->hasFailed())
+		{
+			return $this->getFailedMessage();
+		}
+
+		return defset('LAN_2FA_SIGNIN_EXPIRED', "Your sign-in has expired. Please sign in again.");
+	}
+
+	/** @return string */
+	public function getFailedMessage()
+	{
+		return defset('LAN_2FA_SIGNIN_FAILED', "Two Factor Authentication could not check whether your account needs a code, so you have not been signed in. Please try again, or contact the website administrator.");
+	}
+
+	/** @return string why the last six-digit code was refused, to show to the visitor */
+	public function getCodeError()
+	{
+		return $this->codeError === '' ? LAN_2FA_INCORRECT_TOTP : $this->codeError;
+	}
+
 	// If enabled, write debug messages to debug file 
 	public function tfaDebug($message)
 	{
@@ -41,12 +125,23 @@ class tfa_class
 			TFA_07 - TFA recovery code floodlimit
 
 			TFA_08 - TFA disabled on account by administrator
+
+			TFA_09 - TFA TOTP invalid several times, user notified
+			TFA_10 - TFA password invalid while enabling TFA
 		*/
 
 		if(e107::getPlugPref('twofactorauth', 'tfa_eventlogging')) 
 		{
 			e107::getLog()->add($title, $details, $type, $code, $target, $userData);
 		}
+	}
+
+	/** @return array the account for {@see tfa_class::tfaLog()}, without its last known address: core would log that one instead of the visitor's */
+	private function getLogUser($user_id)
+	{
+		$user = e107::user($user_id);
+
+		return array('user_id' => $user_id, 'user_name' => $user['user_name']);
 	}
 	
 	public function init($data, $eventname)
@@ -84,19 +179,87 @@ class tfa_class
 		$this->tfaDebug(__LINE__." ".__METHOD__.": User will need to enter digits. Redirect to tfa/verify");
 		
 		// Store some information in a session, so we can retrieve it again later 
-		e107::getSession('2fa')->set('user_id', $user_id); // Store User ID
-		e107::getSession('2fa')->set('eventname', $eventname); // Store Eventname
-		e107::getSession('2fa')->set('previous_page', e_REQUEST_URL); // Store the page the user is logging in from
+		$this->getPending()->start($user_id, $eventname, $this->getLandingPage(e_REQUEST_URL));
 
 		// Redirect to page to enter TOTP 
-		$url = $this->getPageUrl('verify'); 
-		e107::redirect($url);
+		return $this->stopOnVerifyPage();
+	}
+
+	/** Stop a sign-in and tell the visitor that it has failed. Returns like {@see tfa_class::stopOnVerifyPage()}. */
+	public function refuse()
+	{
+		$this->getPending()->fail($this->getLandingPage(e_REQUEST_URL));
+
+		return $this->stopOnVerifyPage();
+	}
+
+	/**
+	 * Send the visitor to the page for the code and end the request.
+	 *
+	 * @return bool true, on the command line only
+	 */
+	private function stopOnVerifyPage()
+	{
+		e107::redirect($this->getPageUrl('verify'));
+
+		if(!e107::isCli())
+		{
+			exit;
+		}
+
+		return true;
+	}
+
+	/** @return bool whether $url, given without its query, is one of the pages for the codes: they show the site's own sign-in form too */
+	private function isCodePage($url)
+	{
+		$pages = array();
+
+		foreach(array('verify', 'recovery') as $page)
+		{
+			$pages[] = $this->getPath(e107::url('twofactorauth', $page));
+			$pages[] = $this->getPath(e107::url('twofactorauth', $page, array(), array('legacy' => true)));
+		}
+
+		return in_array($this->getPath($url), $pages, true);
+	}
+
+	private function getPath($url)
+	{
+		return strtolower(rtrim(rawurldecode((string) parse_url($url, PHP_URL_PATH)), '/'));
+	}
+
+	/** @return string $url if core holds it safe to open after a sign-in, otherwise the same page without its query. Core before 2.3.13 can't tell. */
+	private function getLandingPage($url)
+	{
+		$redirect = e107::getRedirect();
+		$page = (string) substr($url, 0, strcspn($url, '?'));
+
+		if($this->isCodePage($page))
+		{
+			return e_LOGIN;
+		}
+
+		if(!method_exists($redirect, 'isSafeLanding'))
+		{
+			return $page;
+		}
+
+		foreach(array($url, $page) as $address)
+		{
+			if($redirect->isSafeLanding($address))
+			{
+				return $address;
+			}
+		}
+
+		return SITEURL;
 	}
 
 	public function tfaActivated($user_id)
 	{		
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Checking if TFA is activated for User ID ".$user_id);
-		if(!e107::getUserExt()->get($user_id, "user_plugin_twofactorauth_secret_key"))
+		if(!$this->getSecrets()->get($user_id))
 		{
 			return false;  
 		}
@@ -159,6 +322,10 @@ class tfa_class
 		{
 			$text .= e107::getForm()->hidden("secret_key", $secret);
 		}
+		if($button_name === "enter-totp-enable")
+		{
+			$text .= "<br><input type='password' class='tbox form-control' name='currentpassword' required='required' autocomplete='current-password' placeholder='".e107::getParser()->toAttribute(defset('LAN_2FA_ENTER_PASSWORD_PLACEHOLDER', "Enter your current password"))."' />";
+		}
 		$text .= "<br>";
 		$text .= e107::getForm()->button($button_name, LAN_VERIFY, $action);
 		$text .= e107::getForm()->close(); 
@@ -168,24 +335,50 @@ class tfa_class
 
 	private function verifyTotp($user_id, $totp)
 	{
+		if(!$this->getAttempts()->start($user_id))
+		{
+			$this->tfaDebug(__LINE__." ".__METHOD__.": No tries left for User ID ".$user_id.". The code is not checked.");
+			$this->codeError = defset('LAN_2FA_TOO_MANY_CODES', "Too many wrong codes have been entered for this account. Please try again later.");
+			return false;
+		}
+
 		$tfa_library = new TwoFactorAuth(new EndroidQrCodeProvider());
 
 		// Retrieve secret_key of this user, stored in the database
-		$secret_key = e107::getUserExt()->get($user_id, "user_plugin_twofactorauth_secret_key");
+		$secret_key = $this->getSecrets()->get($user_id);
 		
 		$this->tfaDebug(__LINE__." ".__METHOD__.": User ID: ".$user_id);
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Secret Key: ".$secret_key);
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Entered TOTP: ".$totp);
 		
 		// Check if the entered TOTP is correct. 
-		if($tfa_library->verifyCode($secret_key, $totp, 2) === true) 
+		if($tfa_library->verifyCode($secret_key, $totp, 2, null, $step) === true) 
 		{
 			$this->tfaDebug(__LINE__." ".__METHOD__.": The TOTP code that was entered, is correct");
+			$this->getAttempts()->withdraw();
+
+			if(!$this->getSecrets()->useStep($user_id, $step))
+			{
+				$this->tfaDebug(__LINE__." ".__METHOD__.": The TOTP code that was entered, has been used already");
+				$this->codeError = defset('LAN_2FA_USED_TOTP', "This 6-digit code has already been used. Please wait until your app shows the next one.");
+				return false;
+			}
+
 			return true;
 		}
 		else
 		{
 			$this->tfaDebug(__LINE__." ".__METHOD__.": The TOTP code that was entered, is INCORRECT");
+
+			if($this->getAttempts()->isWarningDue($user_id))
+			{
+				$this->tfaLog(defset('LAN_2FA_TFA_09', "TFA TOTP invalid several times, user notified"), '', E_LOG_WARNING, "TFA_09", LOG_TO_ADMIN, $this->getLogUser($user_id));
+				e107::getEvent()->trigger('twofactorauth_wrong_codes', array(
+					'user_id' => $user_id,
+					'user_ip' => e107::getIPHandler()->getIP(true),
+				));
+			}
+
 			return false; 
 		}
 	}
@@ -212,67 +405,61 @@ class tfa_class
 		return $text; 
 	}
 
+	/** Sign the member in and send them back to the page they came from. */
+	private function finishSignIn($user_id)
+	{
+		$ulogin = new userlogin();
+		$ulogin->validLogin(e107::user($user_id));
+
+		$previous_page = $this->getPending()->getPage();
+		$this->getPending()->end();
+
+		$this->tfaDebug(__LINE__." ".__METHOD__.": Redirecting to ".($previous_page ? $previous_page : "homepage"));
+
+		if($previous_page)
+		{
+			e107::getRedirect()->redirect($previous_page);
+		}
+		else
+		{
+			e107::redirect();
+		}
+	}
+
 	public function processLogin($user_id, $totp)
 	{
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Start processing login");
 
+		if(!$this->getPending()->isSignInTo($user_id))
+		{
+			$this->tfaDebug(__LINE__." ".__METHOD__.": No sign-in to User ID ".$user_id." is waiting for a code");
+			$this->codeError = $this->getRetryMessage();
+			return false;
+		}
+
 		if($this->verifyTotp($user_id, $totp))
 		{
 			e107::getLog()->addDebug(__LINE__." ".__METHOD__.": LOGIN - TOTP is correct, continue logging in");
-			$this->tfaLog(LAN_2FA_TFA_03, 'Login', E_LOG_INFORMATIVE, "TFA_03", LOG_TO_ADMIN, e107::user(USERID)); 
+			$this->tfaLog(LAN_2FA_TFA_03, 'Login', E_LOG_INFORMATIVE, "TFA_03", LOG_TO_ADMIN, $this->getLogUser($user_id)); 
 			
-			// Continue processing login 
-			$user = e107::user($user_id);
-			$ulogin = new userlogin();
-			$ulogin->validLogin($user);
-
-			// Get previous page the user was on before logging in. 
-			$previous_page = e107::getSession('2fa')->get('previous_page');
-
-			$this->tfaDebug(__LINE__." ".__METHOD__.": Session Previous page: ".$previous_page);
-
-	
-			// Clear session data
-			e107::getSession('2fa')->clearData();
-
-			// Redirect to previous page or otherwise to homepage
-			if($previous_page)
-			{
-				$this->tfaDebug(__LINE__." ".__METHOD__.": Redirecting to ".$previous_page);
-				e107::getRedirect()->redirect($previous_page);
-			}
-			else
-			{
-				$this->tfaDebug(__LINE__." ".__METHOD__.": Redirecting to homepage");
-				e107::redirect();
-			}
-		
+			$this->finishSignIn($user_id);
 		}
 		// The entered TOTP is INCORRECT
 		else
 		{
 			$this->tfaDebug(__LINE__." ".__METHOD__.": LOGIN - TOTP is incorrect. Return false");
-			$this->tfaLog(LAN_2FA_TFA_04, 'Upon login', E_LOG_WARNING, "TFA_04", LOG_TO_ADMIN, e107::user(USERID)); 
+			$this->tfaLog(LAN_2FA_TFA_04, 'Upon login', E_LOG_WARNING, "TFA_04", LOG_TO_ADMIN, $this->getLogUser($user_id)); 
 
 			return false; 
 		}
 	}
 
+	/** Core's forgotten-password page can't be continued from here yet, so no code is checked. */
 	public function processFpw($user_id, $totp)
 	{
-		$this->tfaDebug(__LINE__." ".__METHOD__.": Start processing FPW");
-			
-		if($this->verifyTotp($user_id, $totp))
-		{
-			$this->tfaDebug(__LINE__." ".__METHOD__.": FPW - TOTP is correct, return true");
-			//return true; // TODO - hook back into fpw process somehow, just like validLogin();
-		}
-		// The entered TOTP is INCORRECT
-		else
-		{
-			$this->tfaDebug(__LINE__." ".__METHOD__.": FPW - TOTP is incorrect. Return false");
-			return false;
-		}
+		$this->tfaDebug(__LINE__." ".__METHOD__.": FPW is not supported. Return false");
+
+		return false; // TODO - hook back into fpw process somehow, just like validLogin();
 	}
 
 	private function verifyRecoveryCode($user_id, $recovery_code)
@@ -312,7 +499,7 @@ class tfa_class
 		}
 
 		// Retrieve array from DB and unserialize
-		$codes_serialized = e107::getUserExt()->get($user_id, "user_plugin_twofactorauth_recovery_codes");
+		$codes_serialized = e107::getUserExt()->get($user_id, tfa_secret::RECOVERY_CODES_FIELD);
 		$codes = unserialize($codes_serialized);
 
 		// Start looping through
@@ -326,8 +513,11 @@ class tfa_class
 
 				unset($codes[$key]);
 
-				$codes_array_hashed = serialize($codes);
-				e107::getUserExt()->set($user_id, "user_plugin_twofactorauth_recovery_codes", $codes_array_hashed, 'array'); 
+				if(!$this->replaceRecoveryCodes($user_id, $codes_serialized, serialize($codes)))
+				{
+					$this->tfaDebug(__LINE__." ".__METHOD__.": The recovery codes could not be replaced: another request has changed them, or the database gave no answer. Refusing this one.");
+					return false;
+				}
 
 				// Notify user that a recovery code was used, and inform of how many recovery codes are left. 
 				$this->tfaDebug(__LINE__." ".__METHOD__.": Notifying user of successful login with recovery code");
@@ -394,44 +584,29 @@ class tfa_class
 		}
 	}
 
+	/** @return bool false when the member's codes are no longer $before */
+	private function replaceRecoveryCodes($user_id, $before, $after)
+	{
+		return e107::getDb('twofactorauth')->db_Query(array(
+			'PREPARE' => "UPDATE `".MPREFIX."user_extended` SET ".tfa_secret::RECOVERY_CODES_FIELD." = :after WHERE user_extended_id = :user_id AND ".tfa_secret::RECOVERY_CODES_FIELD." = :before",
+			'EXECUTE' => array('user_id' => (int) $user_id, 'before' => $before, 'after' => $after),
+		)) > 0;
+	}
+
 	public function processRecoveryCode($user_id, $recovery_code)
 	{
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Start processing Recovery Code");
+
+		if(!$this->getPending()->isSignInTo($user_id))
+		{
+			$this->tfaDebug(__LINE__." ".__METHOD__.": No sign-in to User ID ".$user_id." is waiting for a code");
+			return false;
+		}
 		
 		if($this->verifyRecoveryCode($user_id, $recovery_code))
 		{
-			// Get previous page the user was on before logging in. 
-			$previous_page = e107::getSession('2fa')->get('previous_page');
+			$this->finishSignIn($user_id);
 
-			$this->tfaDebug(__LINE__." ".__METHOD__.": Session Previous page: ".$previous_page);
-
-			if(!str_contains($previous_page, 'fpw.php'))
-			{
-				$this->tfaDebug(__LINE__." ".__METHOD__.": Previous page was not fpw.php, so continue logging in the user");
-				$user = e107::user($user_id);
-				$ulogin = new userlogin();
-				$ulogin->validLogin($user);
-			}
-			else
-			{
-				// TODO FPW CODE
-			}
-				
-			// Clear session data
-			e107::getSession('2fa')->clearData();
-
-			// Redirect to previous page or otherwise to homepage
-			if($previous_page)
-			{
-				$this->tfaDebug(__LINE__." ".__METHOD__.": Redirecting to ".$previous_page);
-				e107::getRedirect()->redirect($previous_page);
-			}
-			else
-			{
-				$this->tfaDebug(__LINE__." ".__METHOD__.": Redirecting to homepage");
-				e107::redirect();
-			}
-			
 			$this->tfaDebug(__LINE__." ".__METHOD__.": This should never be reached");
 			return false; 
 		}
@@ -442,6 +617,35 @@ class tfa_class
 		}
 	}
 
+	/** @return bool whether two-factor authentication is on now */
+	public function enableWithPassword($user_id, $secret_key, $totp, $password)
+	{
+		return $this->verifyPassword($user_id, $password) && $this->processEnable($user_id, $secret_key, $totp);
+	}
+
+	/** @return bool whether this is the account's password. Wrong ones count together with wrong six-digit codes. */
+	private function verifyPassword($user_id, $password)
+	{
+		if(!$this->getAttempts()->start($user_id))
+		{
+			e107::getMessage()->addError(defset('LAN_2FA_TOO_MANY_PASSWORDS', "Too many wrong passwords or codes have been entered for this account. Please try again later."));
+			return false;
+		}
+
+		$user = e107::user($user_id);
+
+		if(!$user || e107::getUserSession()->CheckPassword($password, $user['user_loginname'], $user['user_password']) === PASSWORD_INVALID)
+		{
+			$this->tfaLog(defset('LAN_2FA_TFA_10', "TFA Password invalid"), 'Enabling TFA', E_LOG_WARNING, "TFA_10", LOG_TO_ADMIN, $this->getLogUser($user_id));
+			e107::getMessage()->addError(defset('LAN_2FA_INCORRECT_PASSWORD', "The password is incorrect. If you sign in through another service, you need a password for this website first: sign out and use the link for a forgotten password, or ask an administrator to set one. A main administrator sets one in the administration area instead."));
+			return false;
+		}
+
+		$this->getAttempts()->withdraw();
+
+		return true;
+	}
+
 	public function processEnable($user_id, $secret_key, $totp)
 	{
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Start processing enabling TFA");
@@ -449,7 +653,7 @@ class tfa_class
 		$tfa_library = new TwoFactorAuth(new EndroidQrCodeProvider());
 
 		// Verify code
-		if($tfa_library->verifyCode($secret_key, $totp, 2) === false) 
+		if($tfa_library->verifyCode($secret_key, $totp, 2, null, $step) === false) 
 		{
 			$this->tfaDebug(__LINE__." ".__METHOD__.": Entered TOTP is incorrect: ".$totp);
 			$this->tfaDebug(__LINE__." ".__METHOD__.": Secret Key: ".$secret_key);
@@ -461,7 +665,7 @@ class tfa_class
 
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Entered TOTP is correct. Continue adding secret key to EUF.");
 
-		if(!e107::getUserExt()->set($user_id, "user_plugin_twofactorauth_secret_key", $secret_key))
+		if(!$this->getSecrets()->set($user_id, $secret_key, $step))
 		{
 			$this->tfaDebug(__LINE__." ".__METHOD__.": Could not add secret key to EUF");
 			$this->tfaDebug(e107::getDb()->getLastErrorText());
@@ -470,8 +674,10 @@ class tfa_class
 			return false; 
 		}
 
+		$this->getAttempts()->clear($user_id);
+
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Secret key has been added to the EUF");
-		$this->tfaLog(LAN_2FA_TFA_01, '', E_LOG_INFORMATIVE, "TFA_01", LOG_TO_ADMIN, e107::user(USERID)); 
+		$this->tfaLog(LAN_2FA_TFA_01, '', E_LOG_INFORMATIVE, "TFA_01", LOG_TO_ADMIN, $this->getLogUser($user_id)); 
 
 		return true; 
 	}
@@ -526,7 +732,7 @@ class tfa_class
 
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Serialized recovery codes");
 		
-		if(!e107::getUserExt()->set($user_id, "user_plugin_twofactorauth_recovery_codes", $codes_array_serialized, 'array'))
+		if(!e107::getUserExt()->set($user_id, tfa_secret::RECOVERY_CODES_FIELD, $codes_array_serialized, 'array'))
 		{
 			$this->tfaDebug(__LINE__." ".__METHOD__.": Could not add recovery codes to EUF");
 
@@ -542,7 +748,7 @@ class tfa_class
 	{
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Start removing recovery codes");
 
-		if(e107::getUserExt()->set($user_id, "user_plugin_twofactorauth_recovery_codes", '') === false)
+		if($this->getSecrets()->hasField(tfa_secret::RECOVERY_CODES_FIELD) && e107::getUserExt()->set($user_id, tfa_secret::RECOVERY_CODES_FIELD, '') === false)
 		{
 			$this->tfaDebug(__LINE__." ".__METHOD__.": Could not remove recovery codes from EUF");
 			return false; 
@@ -556,22 +762,15 @@ class tfa_class
 	{
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Start disabling TFA");
 
-		$tfa_library = new TwoFactorAuth(new EndroidQrCodeProvider());
-
-		// Retrieve secret_key of this user, stored in the database
-		$secret_key = e107::getUserExt()->get($user_id, "user_plugin_twofactorauth_secret_key");
-
-		// Verify code
-		if($tfa_library->verifyCode($secret_key, $totp, 2) === false) 
+		if(!$this->verifyTotp($user_id, $totp))
 		{
-			$this->tfaDebug(__LINE__." ".__METHOD__.": Entered TOTP is incorrect: ".$totp);
-			$this->tfaLog(LAN_2FA_TFA_04, 'Upon disable', E_LOG_WARNING, "TFA_04", LOG_TO_ADMIN, e107::user(USERID)); 
+			$this->tfaLog(LAN_2FA_TFA_04, 'Upon disable', E_LOG_WARNING, "TFA_04", LOG_TO_ADMIN, $this->getLogUser($user_id)); 
 
-			e107::getMessage()->addError(LAN_2FA_INCORRECT_TOTP);
+			e107::getMessage()->addError($this->getCodeError());
 			return false; 
 		}
 
-		if(!e107::getUserExt()->set($user_id, "user_plugin_twofactorauth_secret_key", ''))
+		if(!$this->getSecrets()->set($user_id, ''))
 		{
 			$this->tfaDebug(__LINE__." ".__METHOD__.": Could not empty secret_key EUF field");
 
@@ -588,7 +787,7 @@ class tfa_class
 		}
 
 		$this->tfaDebug(__LINE__." ".__METHOD__.": secret_key and recovery codes have been removed from EUF field");
-		$this->tfaLog(LAN_2FA_TFA_02, '', E_LOG_INFORMATIVE, "TFA_02", LOG_TO_ADMIN, e107::user(USERID)); 
+		$this->tfaLog(LAN_2FA_TFA_02, '', E_LOG_INFORMATIVE, "TFA_02", LOG_TO_ADMIN, $this->getLogUser($user_id)); 
 
 		return true; 
 	}

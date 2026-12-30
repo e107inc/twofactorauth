@@ -33,8 +33,7 @@ if (!e107::isInstalled('twofactorauth'))
 require_once(e_PLUGIN."twofactorauth/twofactorauth_class.php");
 $tfa_class = new tfa_class();
 
-$session_user_id 		= e107::getSession('2fa')->get('user_id');
-$session_previous_page 	= e107::getSession('2fa')->get('previous_page');
+$session_user_id 		= $tfa_class->getPending()->getUserId();
 
 // No need to access this file directly or when already logged in. 
 if(empty($session_user_id) || USER)
@@ -51,10 +50,16 @@ if(empty($session_user_id) || USER)
 	else
 	{
 		$tfa_class->tfaDebug(__LINE__." ".__FILE__.": session user id already set? Redirect to homepage");
-		e107::redirect();
+		e107::redirect($tfa_class->getPending()->hasExpired() ? $tfa_class->getPageUrl('verify') : '');
 	}
 
 	e107::redirect($url);
+	exit;
+}
+
+if(!$tfa_class->usesRecoveryCodes())
+{
+	e107::redirect($tfa_class->getPageUrl('verify'));
 	exit;
 }
 
@@ -75,7 +80,7 @@ $text = "";
 if(isset($_POST['enter-recovery-code']))
 {
 	// Retrieve user ID from session 
-	$user_id 		= e107::getSession('2fa')->get('user_id');
+	$user_id 		= $session_user_id;
 	$recovery_code 	= (string) $_POST['recovery-code']; 
 
 	if(!$tfa_class->processRecoveryCode($user_id, $recovery_code))
