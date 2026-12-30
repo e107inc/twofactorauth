@@ -161,13 +161,35 @@ class tfa_class
 		$this->tfaDebug(__LINE__." ".__METHOD__.": User will need to enter digits. Redirect to tfa/verify");
 		
 		// Store some information in a session, so we can retrieve it again later 
-		$this->getPending()->start($user_id, $eventname, e_REQUEST_URL);
+		$this->getPending()->start($user_id, $eventname, $this->getLandingPage(e_REQUEST_URL));
 
 		// Redirect to page to enter TOTP 
 		$url = $this->getPageUrl('verify'); 
 		e107::redirect($url);
 
 		return true;
+	}
+
+	/** @return string $url if core holds it safe to open after a sign-in, otherwise the same page without its query. Core before 2.3.13 can't tell. */
+	private function getLandingPage($url)
+	{
+		$redirect = e107::getRedirect();
+		$page = (string) substr($url, 0, strcspn($url, '?'));
+
+		if(!method_exists($redirect, 'isSafeLanding'))
+		{
+			return $page;
+		}
+
+		foreach(array($url, $page) as $address)
+		{
+			if($redirect->isSafeLanding($address))
+			{
+				return $address;
+			}
+		}
+
+		return SITEURL;
 	}
 
 	public function tfaActivated($user_id)
