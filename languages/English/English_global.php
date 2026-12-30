@@ -35,6 +35,10 @@ define("LAN_2FA_WRONG_CODES_TITLE", 	"Wrong Two Factor Authentication codes for 
 define("LAN_2FA_WRONG_CODES_1", 		"Several wrong 6-digit codes have been entered for your account within a day, the last one at [x] from IP address [y]. After too many of them, no codes are accepted for a while.");
 define("LAN_2FA_WRONG_CODES_2", 		"If this was not you, somebody else knows your password. Please change it as soon as possible.");
 
+// Sign-in
+define("LAN_2FA_SIGNIN_EXPIRED", "Your sign-in has expired. Please sign in again.");
+define("LAN_2FA_SIGNIN_FAILED", "Two Factor Authentication could not check whether your account needs a code, so you have not been signed in. Please try again, or contact the website administrator.");
+
 // Update
 define("LAN_2FA_SECRETS_NOT_MOVED", "The update of Two Factor Authentication is not finished: the members' secret keys could not be moved to their new field. Signing in still works, with codes. Please run the update again: Tools > Database > Check for Updates.");
 

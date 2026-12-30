@@ -53,16 +53,30 @@ class twofactorauth_event
 	}
 
 	
+	/** @return bool true when core has to stop the sign-in */
 	function init_tfa($data, $eventname) 
 	{	
-		$this->tfa_class->tfaDebug(__LINE__." ".__FILE__.": Eventname: ".$eventname);
+		try
+		{
+			$this->tfa_class->tfaDebug(__LINE__." ".__FILE__.": Eventname: ".$eventname);
 
-		// Check to see if Two Factor Authentication is active for all users
-		if(e107::getPlugPref('twofactorauth', 'tfa_active'))
-	    {
-	    	$this->tfa_class->tfaDebug(__LINE__." ".__FILE__.": Start Initialising TFA code.");
-			$this->tfa_class->init($data, $eventname);
+			// Check to see if Two Factor Authentication is active for all users
+			if(e107::getPlugPref('twofactorauth', 'tfa_active'))
+			{
+				$this->tfa_class->tfaDebug(__LINE__." ".__FILE__.": Start Initialising TFA code.");
+
+				return $this->tfa_class->init($data, $eventname);
+			}
 		}
+		catch(\Throwable $e)
+		{
+			trigger_error('TwoFactorAuth: '.$e->getMessage(), E_USER_WARNING);
+			e107::getMessage()->addError(defset('LAN_2FA_SIGNIN_FAILED', "Two Factor Authentication could not check whether your account needs a code, so you have not been signed in. Please try again, or contact the website administrator."));
+
+			return true;
+		}
+
+		return false;
 	}
 
 	function recovery_code_used($data, $eventname)

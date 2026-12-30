@@ -14,11 +14,13 @@ use \RobThree\Auth\Providers\Qr\EndroidQrCodeProvider;
 
 require_once(__DIR__.'/tfa_secret.php');
 require_once(__DIR__.'/tfa_attempts.php');
+require_once(__DIR__.'/tfa_pending.php');
 
 class tfa_class
 {
 	private $secrets;
 	private $attempts;
+	private $pending;
 	private $codeError = '';
 
 	/** @return tfa_secret */
@@ -43,6 +45,34 @@ class tfa_class
 		}
 
 		return $this->attempts;
+	}
+
+	/** @return tfa_pending */
+	public function getPending()
+	{
+		if($this->pending === null)
+		{
+			$this->pending = new tfa_pending(e107::getSession('2fa'), e107::getDb());
+		}
+
+		return $this->pending;
+	}
+
+	/** @return string the page to sign in on again if the visitor's sign-in has expired, otherwise '' */
+	public function getExpiredPage()
+	{
+		if(!$this->getPending()->hasExpired())
+		{
+			return '';
+		}
+
+		return $this->getPending()->getPage() ? $this->getPending()->getPage() : e_LOGIN;
+	}
+
+	/** @return string */
+	public function getExpiredMessage()
+	{
+		return defset('LAN_2FA_SIGNIN_EXPIRED', "Your sign-in has expired. Please sign in again.");
 	}
 
 	/** @return string why the last six-digit code was refused, to show to the visitor */
@@ -131,13 +161,13 @@ class tfa_class
 		$this->tfaDebug(__LINE__." ".__METHOD__.": User will need to enter digits. Redirect to tfa/verify");
 		
 		// Store some information in a session, so we can retrieve it again later 
-		e107::getSession('2fa')->set('user_id', $user_id); // Store User ID
-		e107::getSession('2fa')->set('eventname', $eventname); // Store Eventname
-		e107::getSession('2fa')->set('previous_page', e_REQUEST_URL); // Store the page the user is logging in from
+		$this->getPending()->start($user_id, $eventname, e_REQUEST_URL);
 
 		// Redirect to page to enter TOTP 
 		$url = $this->getPageUrl('verify'); 
 		e107::redirect($url);
+
+		return true;
 	}
 
 	public function tfaActivated($user_id)
@@ -285,41 +315,44 @@ class tfa_class
 		return $text; 
 	}
 
+	/** Sign the member in and send them back to the page they came from. */
+	private function finishSignIn($user_id)
+	{
+		$ulogin = new userlogin();
+		$ulogin->validLogin(e107::user($user_id));
+
+		$previous_page = $this->getPending()->getPage();
+		$this->getPending()->end();
+
+		$this->tfaDebug(__LINE__." ".__METHOD__.": Redirecting to ".($previous_page ? $previous_page : "homepage"));
+
+		if($previous_page)
+		{
+			e107::getRedirect()->redirect($previous_page);
+		}
+		else
+		{
+			e107::redirect();
+		}
+	}
+
 	public function processLogin($user_id, $totp)
 	{
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Start processing login");
+
+		if(!$this->getPending()->isSignInTo($user_id))
+		{
+			$this->tfaDebug(__LINE__." ".__METHOD__.": No sign-in to User ID ".$user_id." is waiting for a code");
+			$this->codeError = $this->getExpiredMessage();
+			return false;
+		}
 
 		if($this->verifyTotp($user_id, $totp))
 		{
 			e107::getLog()->addDebug(__LINE__." ".__METHOD__.": LOGIN - TOTP is correct, continue logging in");
 			$this->tfaLog(LAN_2FA_TFA_03, 'Login', E_LOG_INFORMATIVE, "TFA_03", LOG_TO_ADMIN, $this->getLogUser($user_id)); 
 			
-			// Continue processing login 
-			$user = e107::user($user_id);
-			$ulogin = new userlogin();
-			$ulogin->validLogin($user);
-
-			// Get previous page the user was on before logging in. 
-			$previous_page = e107::getSession('2fa')->get('previous_page');
-
-			$this->tfaDebug(__LINE__." ".__METHOD__.": Session Previous page: ".$previous_page);
-
-	
-			// Clear session data
-			e107::getSession('2fa')->clearData();
-
-			// Redirect to previous page or otherwise to homepage
-			if($previous_page)
-			{
-				$this->tfaDebug(__LINE__." ".__METHOD__.": Redirecting to ".$previous_page);
-				e107::getRedirect()->redirect($previous_page);
-			}
-			else
-			{
-				$this->tfaDebug(__LINE__." ".__METHOD__.": Redirecting to homepage");
-				e107::redirect();
-			}
-		
+			$this->finishSignIn($user_id);
 		}
 		// The entered TOTP is INCORRECT
 		else
@@ -461,41 +494,17 @@ class tfa_class
 	public function processRecoveryCode($user_id, $recovery_code)
 	{
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Start processing Recovery Code");
+
+		if(!$this->getPending()->isSignInTo($user_id))
+		{
+			$this->tfaDebug(__LINE__." ".__METHOD__.": No sign-in to User ID ".$user_id." is waiting for a code");
+			return false;
+		}
 		
 		if($this->verifyRecoveryCode($user_id, $recovery_code))
 		{
-			// Get previous page the user was on before logging in. 
-			$previous_page = e107::getSession('2fa')->get('previous_page');
+			$this->finishSignIn($user_id);
 
-			$this->tfaDebug(__LINE__." ".__METHOD__.": Session Previous page: ".$previous_page);
-
-			if(!str_contains($previous_page, 'fpw.php'))
-			{
-				$this->tfaDebug(__LINE__." ".__METHOD__.": Previous page was not fpw.php, so continue logging in the user");
-				$user = e107::user($user_id);
-				$ulogin = new userlogin();
-				$ulogin->validLogin($user);
-			}
-			else
-			{
-				// TODO FPW CODE
-			}
-				
-			// Clear session data
-			e107::getSession('2fa')->clearData();
-
-			// Redirect to previous page or otherwise to homepage
-			if($previous_page)
-			{
-				$this->tfaDebug(__LINE__." ".__METHOD__.": Redirecting to ".$previous_page);
-				e107::getRedirect()->redirect($previous_page);
-			}
-			else
-			{
-				$this->tfaDebug(__LINE__." ".__METHOD__.": Redirecting to homepage");
-				e107::redirect();
-			}
-			
 			$this->tfaDebug(__LINE__." ".__METHOD__.": This should never be reached");
 			return false; 
 		}
