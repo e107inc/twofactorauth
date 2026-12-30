@@ -20,7 +20,26 @@ abstract class TwoFactorAuthTest
 
 	public function _after(AcceptanceTester $I)
 	{
+		$I->resetAllCookies();
+		$I->restoreSitePrefs();
 		$I->dropPluginInstall('twofactorauth');
+	}
+
+	/**
+	 * Add a member whose password is their name, switch two-factor authentication on for them, and sign the browser out.
+	 *
+	 * @param array $row user columns to set differently
+	 * @return array{key: string, recovery: string[]}
+	 */
+	protected function haveMemberWithTwoFactor(AcceptanceTester $I, string $name, array $row = array()): array
+	{
+		$I->haveMember($name, $name, $row);
+		$I->loginAsMember($name, $name);
+		$key = $this->switchOn($I);
+		preg_match_all('/\b[0-9A-Z]{4}(?:-[0-9A-Z]{4}){3}\b/', $I->grabPageSource(), $recovery);
+		$I->resetAllCookies();
+
+		return array('key' => $key, 'recovery' => $recovery[0]);
 	}
 
 	/** The key as the setup page prints it for typing into an app. */
