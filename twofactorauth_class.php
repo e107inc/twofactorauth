@@ -209,11 +209,35 @@ class tfa_class
 		return true;
 	}
 
+	/** @return bool whether $url, given without its query, is one of the pages for the codes: they show the site's own sign-in form too */
+	private function isCodePage($url)
+	{
+		$pages = array();
+
+		foreach(array('verify', 'recovery') as $page)
+		{
+			$pages[] = $this->getPath(e107::url('twofactorauth', $page));
+			$pages[] = $this->getPath(e107::url('twofactorauth', $page, array(), array('legacy' => true)));
+		}
+
+		return in_array($this->getPath($url), $pages, true);
+	}
+
+	private function getPath($url)
+	{
+		return strtolower(rtrim(rawurldecode((string) parse_url($url, PHP_URL_PATH)), '/'));
+	}
+
 	/** @return string $url if core holds it safe to open after a sign-in, otherwise the same page without its query. Core before 2.3.13 can't tell. */
 	private function getLandingPage($url)
 	{
 		$redirect = e107::getRedirect();
 		$page = (string) substr($url, 0, strcspn($url, '?'));
+
+		if($this->isCodePage($page))
+		{
+			return e_LOGIN;
+		}
 
 		if(!method_exists($redirect, 'isSafeLanding'))
 		{

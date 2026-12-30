@@ -68,12 +68,30 @@ class PendingSignInCest extends TwoFactorAuthTest
 		$I->seeSignedInAs('alice');
 	}
 
+	public function aSignInFromTheCodePageLeadsBackToTheLoginPage(AcceptanceTester $I)
+	{
+		$alice = $this->haveMemberWaitingWithAnOldPassword($I);
+
+		foreach (array(self::VERIFY, '/tfa/verify/?x', '/e107_plugins/twofactorauth/recovery.php') as $page)
+		{
+			$I->updateInDatabase('e107_user', array('user_password' => $alice['password']), array('user_id' => $alice['id']));
+			$this->submitLoginForm($I, 'alice');
+			$I->sendPostRequest($page, array('username' => 'alice', 'userpass' => 'alice', 'userlogin' => 'Sign In', 'e-token' => $I->grabToken()));
+			$I->updateInDatabase('e107_user', array('user_password' => $alice['another']), array('user_id' => $alice['id']));
+
+			$I->amOnPage(self::VERIFY);
+			$this->seeThatItHasExpired($I);
+		}
+	}
+
 	private function haveMemberWaitingWithAnOldPassword(AcceptanceTester $I): array
 	{
 		$alice = $this->haveMemberWithTwoFactor($I, 'alice');
 		$this->submitLoginForm($I, 'alice');
 		$I->seeElement('input[name=totp]');
-		$I->updateInDatabase('e107_user', array('user_password' => password_hash('another', PASSWORD_BCRYPT, array('cost' => 4))), array('user_id' => $alice['id']));
+		$alice['password'] = $I->grabFromDatabase('e107_user', 'user_password', array('user_id' => $alice['id']));
+		$alice['another'] = password_hash('another', PASSWORD_BCRYPT, array('cost' => 4));
+		$I->updateInDatabase('e107_user', array('user_password' => $alice['another']), array('user_id' => $alice['id']));
 
 		return $alice;
 	}
