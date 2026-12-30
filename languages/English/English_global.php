@@ -30,6 +30,9 @@ define("LAN_2FA_RECOVERY_CODE_USED_INVALID_2", 		"There is no action needed on y
 define("LAN_2FA_RECOVERY_CODE_REACHED_FAILLIMIT", 	"TwoFactorAuth: More than [x] failed attempts to login using a recovery code.");
 define("LAN_2FA_RECOVERYCODES_NOT_GENERATED_YET", 	"There are no recovery codes set yet. Please disable and re-enable Two Factor Authentication to generate them."); 
 
+// Update
+define("LAN_2FA_SECRETS_NOT_MOVED", "The update of Two Factor Authentication is not finished: the members' secret keys could not be moved to their new field. Signing in still works, with codes. Please run the update again: Tools > Database > Check for Updates.");
+
 // Event logging
 define("LAN_2FA_TFA_01", "TFA Enabled"); 
 define("LAN_2FA_TFA_02", "TFA Disabled"); 

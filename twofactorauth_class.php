@@ -12,8 +12,23 @@ e107_require_once(e_PLUGIN.'twofactorauth/vendor/autoload.php');
 use \RobThree\Auth\TwoFactorAuth;
 use \RobThree\Auth\Providers\Qr\EndroidQrCodeProvider;
 
+require_once(__DIR__.'/tfa_secret.php');
+
 class tfa_class
 {
+	private $secrets;
+
+	/** @return tfa_secret */
+	public function getSecrets()
+	{
+		if($this->secrets === null)
+		{
+			$this->secrets = new tfa_secret(e107::getDb('twofactorauth'));
+		}
+
+		return $this->secrets;
+	}
+
 	// If enabled, write debug messages to debug file 
 	public function tfaDebug($message)
 	{
@@ -96,7 +111,7 @@ class tfa_class
 	public function tfaActivated($user_id)
 	{		
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Checking if TFA is activated for User ID ".$user_id);
-		if(!e107::getUserExt()->get($user_id, "user_plugin_twofactorauth_secret_key"))
+		if(!$this->getSecrets()->get($user_id))
 		{
 			return false;  
 		}
@@ -171,7 +186,7 @@ class tfa_class
 		$tfa_library = new TwoFactorAuth(new EndroidQrCodeProvider());
 
 		// Retrieve secret_key of this user, stored in the database
-		$secret_key = e107::getUserExt()->get($user_id, "user_plugin_twofactorauth_secret_key");
+		$secret_key = $this->getSecrets()->get($user_id);
 		
 		$this->tfaDebug(__LINE__." ".__METHOD__.": User ID: ".$user_id);
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Secret Key: ".$secret_key);
@@ -461,7 +476,7 @@ class tfa_class
 
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Entered TOTP is correct. Continue adding secret key to EUF.");
 
-		if(!e107::getUserExt()->set($user_id, "user_plugin_twofactorauth_secret_key", $secret_key))
+		if(!$this->getSecrets()->set($user_id, $secret_key))
 		{
 			$this->tfaDebug(__LINE__." ".__METHOD__.": Could not add secret key to EUF");
 			$this->tfaDebug(e107::getDb()->getLastErrorText());
@@ -559,7 +574,7 @@ class tfa_class
 		$tfa_library = new TwoFactorAuth(new EndroidQrCodeProvider());
 
 		// Retrieve secret_key of this user, stored in the database
-		$secret_key = e107::getUserExt()->get($user_id, "user_plugin_twofactorauth_secret_key");
+		$secret_key = $this->getSecrets()->get($user_id);
 
 		// Verify code
 		if($tfa_library->verifyCode($secret_key, $totp, 2) === false) 
@@ -571,7 +586,7 @@ class tfa_class
 			return false; 
 		}
 
-		if(!e107::getUserExt()->set($user_id, "user_plugin_twofactorauth_secret_key", ''))
+		if(!$this->getSecrets()->set($user_id, ''))
 		{
 			$this->tfaDebug(__LINE__." ".__METHOD__.": Could not empty secret_key EUF field");
 

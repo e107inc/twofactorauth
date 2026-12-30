@@ -1,0 +1,119 @@
+<?php
+/*
+ * TwoFactorAuth
+ *
+ * Copyright (C) 2021-2026 e107 Inc. (https://www.e107.org)
+ * Released under the terms and conditions of the
+ * GNU General Public License (http://www.gnu.org/licenses/gpl.txt)
+ *
+ */
+
+if (!defined('e107_INIT')) { exit; }
+
+/** The members' secret keys, in a system field of their own. */
+class tfa_secret
+{
+	const FIELD = 'user_plugin_twofactorauth_secret';
+
+	/** Shows the link on the settings page. Up to 2.0.1 the secrets were in this field: one in it counts only if it is base32 and {@see tfa_secret::FIELD} is empty. */
+	const OLD_FIELD = 'user_plugin_twofactorauth_secret_key';
+
+	private const BASE32 = '^[A-Z2-7]+=*$';
+
+	/** SQL for the rule on {@see tfa_secret::OLD_FIELD}. */
+	private const OLD_FIELD_COUNTS = self::OLD_FIELD." REGEXP '".self::BASE32."' AND ".self::OLD_FIELD." NOT REGEXP '[^A-Z2-7=]'";
+
+	private $db;
+
+	/** @param e_db $db */
+	public function __construct($db)
+	{
+		$this->db = $db;
+	}
+
+	/**
+	 * @param int $user_id
+	 * @return string empty for a member who doesn't use 2FA
+	 * @throws RuntimeException when the database gives no answer
+	 */
+	public function get($user_id)
+	{
+		$found = $this->db->select('user_extended', $this->getSql()." AS secret", "user_extended_id = :user_id", array('user_id' => (int) $user_id));
+		$this->failUnless($found !== false);
+
+		$row = $found ? $this->db->fetch() : array();
+
+		return isset($row['secret']) ? $row['secret'] : '';
+	}
+
+	/**
+	 * @param int $user_id
+	 * @param string $secret in base32, empty to switch 2FA off
+	 * @return bool whether this is the member's secret now
+	 * @throws RuntimeException when the database gives no answer
+	 */
+	public function set($user_id, $secret)
+	{
+		if($secret !== '' && !preg_match('/'.self::BASE32.'/D', $secret))
+		{
+			return false;
+		}
+
+		$fields = $this->hasField(self::FIELD)
+			? self::FIELD." = :secret, ".self::OLD_FIELD." = ''"
+			: self::OLD_FIELD." = :secret";
+		$values = array('user_id' => (int) $user_id, 'secret' => $secret);
+
+		$written = $this->run("INSERT INTO `".MPREFIX."user_extended` SET user_extended_id = :user_id, ".$fields." ON DUPLICATE KEY UPDATE ".$fields, $values);
+
+		return $written !== false && $this->get($user_id) === $secret;
+	}
+
+	/** @return string SQL for what {@see tfa_secret::get()} returns, in a query that reads user_extended */
+	public function getSql()
+	{
+		$old = "IF(".self::OLD_FIELD_COUNTS.", UPPER(".self::OLD_FIELD."), '')";
+
+		return $this->hasField(self::FIELD) ? "COALESCE(NULLIF(".self::FIELD.", ''), ".$old.")" : $old;
+	}
+
+	/** @return bool whether the plugin's update has to run, for the first time or again */
+	public function needsMove()
+	{
+		return !$this->hasField(self::FIELD)
+			|| $this->db->select('user_extended', 'user_extended_id', self::OLD_FIELD_COUNTS." AND COALESCE(".self::FIELD.", '') = '' LIMIT 1");
+	}
+
+	/**
+	 * Move the secrets out of the old field. Called when the plugin is installed, updated or repaired.
+	 *
+	 * @return bool
+	 */
+	public function moveAll()
+	{
+		return $this->hasField(self::FIELD)
+			&& $this->db->update('user_extended', self::FIELD." = ".$this->getSql().", ".self::OLD_FIELD." = '' WHERE ".self::OLD_FIELD." != ''") !== false;
+	}
+
+	/** @return int|false the number of rows, false when the database gives no answer */
+	private function run($statement, $values)
+	{
+		return $this->db->db_Query(array('PREPARE' => $statement, 'EXECUTE' => $values));
+	}
+
+	private function hasField($field)
+	{
+		$found = $this->db->gen("SHOW COLUMNS FROM `#user_extended` LIKE '".$field."'");
+		$this->failUnless($found !== false);
+
+		return $found > 0;
+	}
+
+	private function failUnless($isAnswered)
+	{
+		if(!$isAnswered)
+		{
+			throw new RuntimeException("The database gives no answer about the secret keys.");
+		}
+	}
+}

@@ -30,6 +30,9 @@ define("LAN_2FA_RECOVERY_CODE_USED_INVALID_2", 		"Er is geen actie van jou nodig
 define("LAN_2FA_RECOVERY_CODE_REACHED_FAILLIMIT", 	"TwoFactorAuth: Meer dan [x] mislukte pogingen om in te loggen met een herstelcode.");
 define("LAN_2FA_RECOVERYCODES_NOT_GENERATED_YET", 	"Er zijn nog geen herstelcodes aangemaakt. Schakel twee-factor-authenticatie uit en weer in om deze te genereren.");
 
+// Update
+define("LAN_2FA_SECRETS_NOT_MOVED", "De update van twee-factor-authenticatie is niet voltooid: de geheime sleutels van de leden konden niet naar hun nieuwe veld worden verplaatst. Inloggen werkt nog steeds, met codes. Voer de update opnieuw uit via het onderdeel Database, waar je op updates kunt controleren.");
+
 // Event logging
 define("LAN_2FA_TFA_01", "TFA Ingeschakeld"); 
 define("LAN_2FA_TFA_02", "TFA Uitgeschakeld"); 

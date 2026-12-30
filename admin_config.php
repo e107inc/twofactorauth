@@ -17,6 +17,8 @@ if (!getperms('P'))
 
 e107::lan('twofactorauth', true, true);
 
+require_once(e_PLUGIN."twofactorauth/twofactorauth_class.php");
+
 class twofactorauth_adminArea extends e_admin_dispatcher
 {
 	protected $modes = array(	
@@ -65,13 +67,9 @@ class twofactorauth_ui extends e_admin_ui
 
 	//	protected $tabs				= array('Tabl 1','Tab 2'); // Use 'tab'=>0  OR 'tab'=>1 in the $fields below to enable. 
 		
-		protected $listQry      	= 
-		"
-			SELECT u.user_id, u.user_name 
-			FROM #user AS u
-	   		LEFT JOIN #user_extended AS ue ON u.user_id = ue.user_extended_id
-	     	WHERE ue.user_plugin_twofactorauth_secret_key != ''
-     	"; 
+		protected $listQry      	= '';
+
+		private $secrets;
 	
 		protected $listOrder		= 'user_id ASC';
 	
@@ -184,6 +182,15 @@ class twofactorauth_ui extends e_admin_ui
 	
 		public function init()
 		{
+			$tfa_class = new tfa_class();
+			$this->secrets = $tfa_class->getSecrets();
+			$this->listQry = "
+				SELECT u.user_id, u.user_name 
+				FROM #user AS u
+				LEFT JOIN #user_extended AS ue ON u.user_id = ue.user_extended_id
+				WHERE ".$this->secrets->getSql()." != ''
+			";
+
 			// This code may be removed once plugin development is complete. 
 			if(!e107::isInstalled('twofactorauth'))
 			{
@@ -253,7 +260,7 @@ class twofactorauth_ui extends e_admin_ui
 		function disableTfa($user_id)
 		{
 			// Just checking
-			if(!e107::getUserExt()->get($user_id, "user_plugin_twofactorauth_secret_key"))
+			if(!$this->secrets->get($user_id))
 			{
 				// Should not happen, but secret_key is already empty?
 				$message = e107::getParser()->lanVars(LAN_2FA_DISABLE_ALREADY_DISABLED, $user_id);
@@ -262,7 +269,7 @@ class twofactorauth_ui extends e_admin_ui
 			}
 
 			// Delete the secret_key and recovery codes from the EUF
-			if(e107::getUserExt()->set($user_id, "user_plugin_twofactorauth_secret_key", null) && e107::getUserExt()->set($user_id, "user_plugin_twofactorauth_recovery_codes", null) !== false)
+			if($this->secrets->set($user_id, '') && e107::getUserExt()->set($user_id, "user_plugin_twofactorauth_recovery_codes", null) !== false)
 			{
 				// Log the event to the System Logs
 				if(e107::getPlugPref('twofactorauth', 'tfa_eventlogging')) 

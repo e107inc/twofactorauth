@@ -10,6 +10,7 @@
 
 if (!defined('e107_INIT')) { exit; }
 
+require_once(e_PLUGIN."twofactorauth/twofactorauth_class.php");
 
 class twofactorauth_user 
 {		
@@ -71,7 +72,10 @@ class twofactorauth_user_form extends e_form
 	{
 		$lan = LAN_2FA_USERSETTING_ENABLE; 
 
-		if(e107::getUserExt()->get(USERID, "user_plugin_twofactorauth_secret_key"))
+		$tfa_class = new tfa_class();
+		$tfaActivated = $tfa_class->tfaActivated(USERID);
+
+		if($tfaActivated)
 		{
 			$lan = LAN_2FA_USERSETTING_DISABLE; 
 		}
@@ -80,7 +84,7 @@ class twofactorauth_user_form extends e_form
 
 		$text = "<a href=".$url.">".$lan."</a>";
 
-		if(e107::getPlugPref('twofactorauth', 'tfa_recoverycodes') && e107::getUserExt()->get(USERID, "user_plugin_twofactorauth_recovery_codes") == false && e107::getUserExt()->get(USERID, "user_plugin_twofactorauth_secret_key"))
+		if(e107::getPlugPref('twofactorauth', 'tfa_recoverycodes') && e107::getUserExt()->get(USERID, "user_plugin_twofactorauth_recovery_codes") == false && $tfaActivated)
 		{
 			$text .= "<br> <i>".LAN_2FA_RECOVERYCODES_NOT_GENERATED_YET."</i>";
 		}	
