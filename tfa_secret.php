@@ -26,6 +26,8 @@ class tfa_secret
 	/** The time step of the last six-digit code a member has used. */
 	const LAST_STEP_FIELD = 'user_plugin_twofactorauth_last_step';
 
+	const RECOVERY_CODES_FIELD = 'user_plugin_twofactorauth_recovery_codes';
+
 	private $db;
 
 	/** @param e_db $db */
@@ -41,12 +43,19 @@ class tfa_secret
 	 */
 	public function get($user_id)
 	{
-		$found = $this->db->select('user_extended', $this->getSql()." AS secret", "user_extended_id = :user_id", array('user_id' => (int) $user_id));
+		$found = $this->db->select('user_extended', '*', "user_extended_id = :user_id", array('user_id' => (int) $user_id));
 		$this->failUnless($found !== false);
 
 		$row = $found ? $this->db->fetch() : array();
 
-		return isset($row['secret']) ? $row['secret'] : '';
+		if(!empty($row[self::FIELD]))
+		{
+			return $row[self::FIELD];
+		}
+
+		$old = isset($row[self::OLD_FIELD]) ? $row[self::OLD_FIELD] : '';
+
+		return preg_match('/'.self::BASE32.'/Di', $old) ? strtoupper($old) : '';
 	}
 
 	/**
@@ -63,17 +72,29 @@ class tfa_secret
 			return false;
 		}
 
-		$fields = $this->hasField(self::FIELD)
-			? self::FIELD." = :secret, ".self::OLD_FIELD." = ''"
-			: self::OLD_FIELD." = :secret";
-		$values = array('user_id' => (int) $user_id, 'secret' => $secret);
+		$row = array(
+			self::FIELD           => $secret,
+			self::OLD_FIELD       => $this->hasField(self::FIELD) ? '' : $secret,
+			self::LAST_STEP_FIELD => (int) $step,
+		);
+		$fields = array();
+		$values = array('user_id' => (int) $user_id);
 
-		if($this->hasField(self::LAST_STEP_FIELD))
+		foreach($row as $field => $value)
 		{
-			$fields .= ", ".self::LAST_STEP_FIELD." = :step";
-			$values['step'] = (int) $step;
+			if($this->hasField($field))
+			{
+				$fields[] = $field." = :".$field;
+				$values[$field] = $value;
+			}
 		}
 
+		if(!$fields)
+		{
+			return $secret === '';
+		}
+
+		$fields = implode(", ", $fields);
 		$written = $this->run("INSERT INTO `".MPREFIX."user_extended` SET user_extended_id = :user_id, ".$fields." ON DUPLICATE KEY UPDATE ".$fields, $values);
 
 		return $written !== false && $this->get($user_id) === $secret;
@@ -84,7 +105,7 @@ class tfa_secret
 	 *
 	 * @param int $user_id
 	 * @param int $step the time step the code belongs to
-	 * @return bool false when this code or a newer one has been used already; always true before the plugin's update has added the field
+	 * @return bool false when this code or a newer one has been used already; always true without the field
 	 * @throws RuntimeException when the database gives no answer
 	 */
 	public function useStep($user_id, $step)
@@ -103,31 +124,59 @@ class tfa_secret
 		return $updated > 0;
 	}
 
-	/** @return string SQL for what {@see tfa_secret::get()} returns, in a query that reads user_extended */
+	/** @return string SQL for what {@see tfa_secret::get()} returns, in a query on user_extended for many members */
 	public function getSql()
 	{
-		$old = "IF(".self::OLD_FIELD_COUNTS.", UPPER(".self::OLD_FIELD."), '')";
+		$sources = array();
 
-		return $this->hasField(self::FIELD) ? "COALESCE(NULLIF(".self::FIELD.", ''), ".$old.")" : $old;
+		if($this->hasField(self::FIELD))
+		{
+			$sources[] = "NULLIF(".self::FIELD.", '')";
+		}
+
+		if($this->hasField(self::OLD_FIELD))
+		{
+			$sources[] = "IF(".self::OLD_FIELD_COUNTS.", UPPER(".self::OLD_FIELD."), NULL)";
+		}
+
+		$sources[] = "''";
+
+		return "COALESCE(".implode(", ", $sources).")";
 	}
 
 	/** @return bool whether the plugin's update has to run, for the first time or again */
 	public function needsMove()
 	{
-		return !$this->hasField(self::FIELD)
-			|| !$this->hasField(self::LAST_STEP_FIELD)
-			|| $this->db->select('user_extended', 'user_extended_id', self::OLD_FIELD_COUNTS." AND COALESCE(".self::FIELD.", '') = '' LIMIT 1");
+		foreach(array(self::FIELD, self::LAST_STEP_FIELD, self::RECOVERY_CODES_FIELD) as $field)
+		{
+			if(!$this->hasField($field))
+			{
+				return true;
+			}
+		}
+
+		return $this->hasField(self::OLD_FIELD)
+			&& $this->db->select('user_extended', 'user_extended_id', self::OLD_FIELD_COUNTS." AND COALESCE(".self::FIELD.", '') = '' LIMIT 1");
 	}
 
 	/**
 	 * Move the secrets out of the old field. Called when the plugin is installed, updated or repaired.
 	 *
-	 * @return bool
+	 * @return bool false when secrets may still be in the old field
 	 */
 	public function moveAll()
 	{
-		return $this->hasField(self::FIELD)
-			&& $this->db->update('user_extended', self::FIELD." = ".$this->getSql().", ".self::OLD_FIELD." = '' WHERE ".self::OLD_FIELD." != ''") !== false;
+		if(!$this->hasField(self::OLD_FIELD))
+		{
+			return true;
+		}
+
+		if(!$this->hasField(self::FIELD))
+		{
+			return $this->db->select('user_extended', 'user_extended_id', self::OLD_FIELD_COUNTS." LIMIT 1") === 0;
+		}
+
+		return $this->db->update('user_extended', self::FIELD." = ".$this->getSql().", ".self::OLD_FIELD." = '' WHERE ".self::OLD_FIELD." != ''") !== false;
 	}
 
 	/** @return int|false the number of rows, false when the database gives no answer */
@@ -136,7 +185,14 @@ class tfa_secret
 		return $this->db->db_Query(array('PREPARE' => $statement, 'EXECUTE' => $values));
 	}
 
-	private function hasField($field)
+	/**
+	 * One is missing before the plugin's update has added it, and after it was deleted, as {@see tfa_secret::OLD_FIELD} can be under Admin > Extended User Fields.
+	 *
+	 * @param string $field
+	 * @return bool
+	 * @throws RuntimeException when the database gives no answer
+	 */
+	public function hasField($field)
 	{
 		$found = $this->db->gen("SHOW COLUMNS FROM `#user_extended` LIKE '".$field."'");
 		$this->failUnless($found !== false);

@@ -122,7 +122,7 @@ $text .= $tfa_class->showTotpInputForm($action);
 
 $fallback_instructions = defset('LAN_2FA_FALLBACK_CONTACT');
 
-if(e107::getPlugPref('twofactorauth', 'tfa_recoverycodes'))
+if($tfa_class->usesRecoveryCodes())
 {
 	$fallback_instructions = str_replace(['[', ']'], ["<a href='".$tfa_class->getPageUrl('recovery')."'>", '</a>'], LAN_2FA_FALLBACK_INSTRUCTIONS);
 }

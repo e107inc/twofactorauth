@@ -69,6 +69,7 @@ class twofactorauth_ui extends e_admin_ui
 		
 		protected $listQry      	= '';
 
+		private $tfa_class;
 		private $secrets;
 	
 		protected $listOrder		= 'user_id ASC';
@@ -182,8 +183,8 @@ class twofactorauth_ui extends e_admin_ui
 	
 		public function init()
 		{
-			$tfa_class = new tfa_class();
-			$this->secrets = $tfa_class->getSecrets();
+			$this->tfa_class = new tfa_class();
+			$this->secrets = $this->tfa_class->getSecrets();
 			$this->listQry = "
 				SELECT u.user_id, u.user_name 
 				FROM #user AS u
@@ -269,7 +270,7 @@ class twofactorauth_ui extends e_admin_ui
 			}
 
 			// Delete the secret_key and recovery codes from the EUF
-			if($this->secrets->set($user_id, '') && e107::getUserExt()->set($user_id, "user_plugin_twofactorauth_recovery_codes", null) !== false)
+			if($this->secrets->set($user_id, '') && $this->tfa_class->removeRecoveryCodes($user_id))
 			{
 				// Log the event to the System Logs
 				if(e107::getPlugPref('twofactorauth', 'tfa_eventlogging')) 

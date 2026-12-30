@@ -34,6 +34,12 @@ class tfa_class
 		return $this->secrets;
 	}
 
+	/** @return bool whether the site has recovery codes: switched on in the preferences, and with the field for them in place */
+	public function usesRecoveryCodes()
+	{
+		return e107::getPlugPref('twofactorauth', 'tfa_recoverycodes') && $this->getSecrets()->hasField(tfa_secret::RECOVERY_CODES_FIELD);
+	}
+
 	private function getAttempts()
 	{
 		if($this->attempts === null)
@@ -431,7 +437,7 @@ class tfa_class
 		}
 
 		// Retrieve array from DB and unserialize
-		$codes_serialized = e107::getUserExt()->get($user_id, "user_plugin_twofactorauth_recovery_codes");
+		$codes_serialized = e107::getUserExt()->get($user_id, tfa_secret::RECOVERY_CODES_FIELD);
 		$codes = unserialize($codes_serialized);
 
 		// Start looping through
@@ -446,7 +452,7 @@ class tfa_class
 				unset($codes[$key]);
 
 				$codes_array_hashed = serialize($codes);
-				e107::getUserExt()->set($user_id, "user_plugin_twofactorauth_recovery_codes", $codes_array_hashed, 'array'); 
+				e107::getUserExt()->set($user_id, tfa_secret::RECOVERY_CODES_FIELD, $codes_array_hashed, 'array'); 
 
 				// Notify user that a recovery code was used, and inform of how many recovery codes are left. 
 				$this->tfaDebug(__LINE__." ".__METHOD__.": Notifying user of successful login with recovery code");
@@ -623,7 +629,7 @@ class tfa_class
 
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Serialized recovery codes");
 		
-		if(!e107::getUserExt()->set($user_id, "user_plugin_twofactorauth_recovery_codes", $codes_array_serialized, 'array'))
+		if(!e107::getUserExt()->set($user_id, tfa_secret::RECOVERY_CODES_FIELD, $codes_array_serialized, 'array'))
 		{
 			$this->tfaDebug(__LINE__." ".__METHOD__.": Could not add recovery codes to EUF");
 
@@ -639,7 +645,7 @@ class tfa_class
 	{
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Start removing recovery codes");
 
-		if(e107::getUserExt()->set($user_id, "user_plugin_twofactorauth_recovery_codes", '') === false)
+		if($this->getSecrets()->hasField(tfa_secret::RECOVERY_CODES_FIELD) && e107::getUserExt()->set($user_id, tfa_secret::RECOVERY_CODES_FIELD, '') === false)
 		{
 			$this->tfaDebug(__LINE__." ".__METHOD__.": Could not remove recovery codes from EUF");
 			return false; 
