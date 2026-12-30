@@ -135,14 +135,6 @@ class ClosedSiteCest extends TwoFactorAuthTest
 		$I->see('boss');
 	}
 
-	private function submitLoginForm(AcceptanceTester $I, string $name): void
-	{
-		$I->amOnPage('/login.php');
-		$I->fillField('username', $name);
-		$I->fillField('userpass', $name);
-		$I->click('userlogin');
-	}
-
 	private function enterRecoveryCode(AcceptanceTester $I, string $code): void
 	{
 		$I->click('here', 'p.font-italic');

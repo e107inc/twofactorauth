@@ -262,7 +262,7 @@ class twofactorauth_ui extends e_admin_ui
 			}
 
 			// Delete the secret_key and recovery codes from the EUF
-			if(e107::getUserExt()->set($user_id, "user_plugin_twofactorauth_secret_key", null) && e107::getUserExt()->set($user_id, "user_plugin_twofactorauth_recovery_codes", null))
+			if(e107::getUserExt()->set($user_id, "user_plugin_twofactorauth_secret_key", null) && e107::getUserExt()->set($user_id, "user_plugin_twofactorauth_recovery_codes", null) !== false)
 			{
 				// Log the event to the System Logs
 				if(e107::getPlugPref('twofactorauth', 'tfa_eventlogging')) 

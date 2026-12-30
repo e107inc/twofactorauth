@@ -25,7 +25,7 @@ class tfa_class
 	}
 
 	// If enabled, log certain events to the Systems Logs. These can be accessed through Admin Area > Tools > System Logs. 
-	public function tfaLog($title, $details, $type = E_LOG_INFORMATIVE, $code, $target = LOG_TO_ADMIN, $userData = array())
+	public function tfaLog($title, $details, $type, $code, $target = LOG_TO_ADMIN, $userData = array())
 	{
 		/*
 		LAN_2FA_*
@@ -166,7 +166,7 @@ class tfa_class
 		return $text; 
 	}
 
-	private function verifyTotp($user_id = USERID, $totp)
+	private function verifyTotp($user_id, $totp)
 	{
 		$tfa_library = new TwoFactorAuth(new EndroidQrCodeProvider());
 
@@ -192,6 +192,8 @@ class tfa_class
 
 	public function showRecoveryCodeInputForm()
 	{
+		$text = '';
+
 		$form_options = array(
 			//"size" 		=> "small", 
 			'required' 		=> 1, 
@@ -210,7 +212,7 @@ class tfa_class
 		return $text; 
 	}
 
-	public function processLogin($user_id = USERID, $totp)
+	public function processLogin($user_id, $totp)
 	{
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Start processing login");
 
@@ -256,7 +258,7 @@ class tfa_class
 		}
 	}
 
-	public function processFpw($user_id = USERID, $totp)
+	public function processFpw($user_id, $totp)
 	{
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Start processing FPW");
 			
@@ -273,7 +275,7 @@ class tfa_class
 		}
 	}
 
-	private function verifyRecoveryCode($user_id = USERID, $recovery_code)
+	private function verifyRecoveryCode($user_id, $recovery_code)
 	{
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Start verifying recovery code");
 
@@ -392,7 +394,7 @@ class tfa_class
 		}
 	}
 
-	public function processRecoveryCode($user_id = USERID, $recovery_code)
+	public function processRecoveryCode($user_id, $recovery_code)
 	{
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Start processing Recovery Code");
 		
@@ -440,7 +442,7 @@ class tfa_class
 		}
 	}
 
-	public function processEnable($user_id = USERID, $secret_key, $totp)
+	public function processEnable($user_id, $secret_key, $totp)
 	{
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Start processing enabling TFA");
 
@@ -540,7 +542,7 @@ class tfa_class
 	{
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Start removing recovery codes");
 
-		if(!e107::getUserExt()->set($user_id, "user_plugin_twofactorauth_recovery_codes", ''))
+		if(e107::getUserExt()->set($user_id, "user_plugin_twofactorauth_recovery_codes", '') === false)
 		{
 			$this->tfaDebug(__LINE__." ".__METHOD__.": Could not remove recovery codes from EUF");
 			return false; 
@@ -550,7 +552,7 @@ class tfa_class
 
 	}
 
-	public function processDisable($user_id = USERID, $totp)
+	public function processDisable($user_id, $totp)
 	{
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Start disabling TFA");
 
@@ -577,7 +579,7 @@ class tfa_class
 			return false; 
 		}
 
-		if(!e107::getUserExt()->set($user_id, "user_plugin_twofactorauth_recovery_codes", ''))
+		if(!$this->removeRecoveryCodes($user_id))
 		{
 			$this->tfaDebug(__LINE__." ".__METHOD__.": Could not empty recovery_codes EUF field");
 

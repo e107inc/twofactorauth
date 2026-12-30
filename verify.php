@@ -118,7 +118,12 @@ if(isset($_POST))
 e107::getMessage()->addInfo(e107::getParser()->toHTML(LAN_2FA_VERIFY_INSTRUCTIONS, true));
 $text .= $tfa_class->showTotpInputForm($action); 
 
-$fallback_instructions = str_replace(['[', ']'], ["<a href='".$tfa_class->getPageUrl('recovery')."'>", '</a>'], LAN_2FA_FALLBACK_INSTRUCTIONS);
+$fallback_instructions = defset('LAN_2FA_FALLBACK_CONTACT');
+
+if(e107::getPlugPref('twofactorauth', 'tfa_recoverycodes'))
+{
+	$fallback_instructions = str_replace(['[', ']'], ["<a href='".$tfa_class->getPageUrl('recovery')."'>", '</a>'], LAN_2FA_FALLBACK_INSTRUCTIONS);
+}
 
 $text .= '<p class="font-italic">'.$fallback_instructions.'</p>';
 
