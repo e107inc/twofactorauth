@@ -61,7 +61,7 @@ class twofactorauth_event
 			$this->tfa_class->tfaDebug(__LINE__." ".__FILE__.": Eventname: ".$eventname);
 
 			// Check to see if Two Factor Authentication is active for all users
-			if(e107::getPlugPref('twofactorauth', 'tfa_active'))
+			if(e107::isInstalled('twofactorauth') && e107::getPlugPref('twofactorauth', 'tfa_active', 1))
 			{
 				$this->tfa_class->tfaDebug(__LINE__." ".__FILE__.": Start Initialising TFA code.");
 

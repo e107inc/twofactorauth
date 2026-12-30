@@ -185,6 +185,12 @@ class twofactorauth_ui extends e_admin_ui
 		{
 			$this->tfa_class = new tfa_class();
 			$this->secrets = $this->tfa_class->getSecrets();
+
+			e107::getPlugConfig('twofactorauth')
+				->add('tfa_active', 1)
+				->add('tfa_recoverycodes', 1)
+				->add('tfa_recoverycodesattempts', 3);
+
 			$this->listQry = "
 				SELECT u.user_id, u.user_name 
 				FROM #user AS u

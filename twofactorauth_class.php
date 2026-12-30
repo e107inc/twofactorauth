@@ -34,10 +34,10 @@ class tfa_class
 		return $this->secrets;
 	}
 
-	/** @return bool whether the site has recovery codes: switched on in the preferences, and with the field for them in place */
+	/** @return bool whether the site has recovery codes: not switched off in the preferences, and with the field for them in place */
 	public function usesRecoveryCodes()
 	{
-		return e107::getPlugPref('twofactorauth', 'tfa_recoverycodes') && $this->getSecrets()->hasField(tfa_secret::RECOVERY_CODES_FIELD);
+		return e107::getPlugPref('twofactorauth', 'tfa_recoverycodes', 1) && $this->getSecrets()->hasField(tfa_secret::RECOVERY_CODES_FIELD);
 	}
 
 	private function getAttempts()
