@@ -57,6 +57,12 @@ if(empty($session_user_id) || USER)
 	exit;
 }
 
+if(!$tfa_class->usesRecoveryCodes())
+{
+	e107::redirect($tfa_class->getPageUrl('verify'));
+	exit;
+}
+
 // Load LAN files
 e107::lan('twofactorauth', false, true);
 $caption = LAN_2FA_TITLE." - ".LAN_2FA_RECOVERY;
