@@ -21,6 +21,14 @@ class SecretCest extends TwoFactorAuthTest
 		$this->signInWithACode($I, $alice['key']);
 	}
 
+	public function theKeyInTheOldFieldDoesNotCountBesideTheNewOne(AcceptanceTester $I)
+	{
+		$alice = $this->haveMemberWithTwoFactor($I, 'alice');
+		$I->updateInDatabase('e107_user_extended', array('user_plugin_twofactorauth_secret_key' => 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'), array('user_extended_id' => $alice['id']));
+
+		$this->signInWithACode($I, $alice['key']);
+	}
+
 	private function signInWithACode(AcceptanceTester $I, string $key): void
 	{
 		$I->resetAllCookies();

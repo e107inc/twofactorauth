@@ -70,7 +70,7 @@ if(!$tfaActivated && isset($_POST['enter-totp-enable']))
 
 	$text = '';
 
-	if($tfa_class->processEnable(USERID, $secret_key, $totp))
+	if($tfa_class->enableWithPassword(USERID, $secret_key, $totp, isset($_POST['currentpassword']) ? (string) $_POST['currentpassword'] : ''))
 	{
 		$setup_session->clear($setup_user);
 

@@ -49,10 +49,31 @@ class twofactorauth_event
 			'function'	=> "wrong_codes",
 		);
 
+		// User is about to save their settings
+		$event[] = array(
+			'name'		=> "preuserset",
+			'function'	=> "check_form",
+		);
+
+		// Visitor is about to sign up
+		$event[] = array(
+			'name'		=> "usersup_veri",
+			'function'	=> "check_form",
+		);
+
 		return $event;
 	}
 
 	
+	/** Ends the request when a form brings a value for {@see tfa_secret::OLD_FIELD}: two-factor authentication is switched on and off on the setup page. */
+	function check_form($data)
+	{
+		if(isset($data['ue'][tfa_secret::OLD_FIELD]))
+		{
+			exit(defset('LAN_2FA_NOT_IN_SETTINGS', "Two Factor Authentication can only be switched on and off on its own page."));
+		}
+	}
+
 	/** @return bool true when core has to stop the sign-in */
 	function init_tfa($data, $eventname) 
 	{	

@@ -36,6 +36,10 @@ define("LAN_2FA_RECOVERYCODES_GENERATED_ERROR", 	"Het is niet gelukt om de herst
 define("LAN_2FA_ENABLE_INSTRUCTIONS1", 	"Om twee-factor-authenticatie voor je account in te stellen, gebruikt je de [authenticator-app] op je apparaat om de onderstaande QR-code te scannen of om de geheime sleutel handmatig in te voeren."); // Do not remove the brackets [...] - they are used for links
 define("LAN_2FA_ENABLE_INSTRUCTIONS2", "Om te bevestigen dat je authenticatie-app de juiste 6-cijferige code retourneert, verifieer je de code door deze hieronder in te voeren. Na verificatie wordt twee-factor-authenticatie ingesteld voor je account.");
 
+define("LAN_2FA_ENTER_PASSWORD_PLACEHOLDER", "Voer je huidige wachtwoord in");
+define("LAN_2FA_INCORRECT_PASSWORD", 	"Het wachtwoord is onjuist. Als je via een andere dienst inlogt, heb je eerst een wachtwoord voor deze website nodig: log uit en gebruik de link voor een vergeten wachtwoord, of vraag een beheerder om er een in te stellen. Ben je hoofdbeheerder, stel het wachtwoord dan in via het beheergedeelte.");
+define("LAN_2FA_TOO_MANY_PASSWORDS", 	"Er zijn te veel onjuiste wachtwoorden of codes ingevoerd voor dit account. Probeer het later opnieuw.");
+
 define("LAN_2FA_DISABLE_INSTRUCTIONS", 	"Om tweefactorauthenticatie voor je account [b]uit te schakelen[/b], voer je ter verificatie je zescijferige code in.");
 
 define("LAN_2FA_ENABLED", 				"Twee-factor-authenticatie is met succes [b]ingeschakeld[/b]"); 

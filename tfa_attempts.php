@@ -10,7 +10,7 @@
 
 if (!defined('e107_INIT')) { exit; }
 
-/** Counts the wrong six-digit codes given for an account, whatever address or session they come from. */
+/** Counts the wrong six-digit codes and passwords given to this plugin for an account, whatever address or session they come from. */
 class tfa_attempts
 {
 	const TYPE = 'tfa_failed_code';

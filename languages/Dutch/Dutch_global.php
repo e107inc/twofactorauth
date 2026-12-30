@@ -39,6 +39,9 @@ define("LAN_2FA_WRONG_CODES_2", 		"Als je dit niet zelf hebt gedaan, dan kent ie
 define("LAN_2FA_SIGNIN_EXPIRED", "Je inlogpoging is verlopen. Log opnieuw in.");
 define("LAN_2FA_SIGNIN_FAILED", "Twee-factor-authenticatie kon niet nagaan of voor jouw account een code nodig is. Daarom ben je niet ingelogd. Probeer het opnieuw of neem contact op met de websitebeheerder.");
 
+// Settings
+define("LAN_2FA_NOT_IN_SETTINGS", "Twee-factor-authenticatie kan alleen op de eigen pagina worden in- en uitgeschakeld.");
+
 // Update
 define("LAN_2FA_SECRETS_NOT_MOVED", "De update van twee-factor-authenticatie is niet voltooid: de geheime sleutels van de leden konden niet naar hun nieuwe veld worden verplaatst. Inloggen werkt nog steeds, met codes. Voer de update opnieuw uit via het onderdeel Database, waar je op updates kunt controleren.");
 
@@ -52,3 +55,4 @@ define("LAN_2FA_TFA_06", "TFA Herstelcode ongeldig");
 define("LAN_2FA_TFA_07", "TFA Herstelcode blokkade"); 
 define("LAN_2FA_TFA_08", "TFA Uitgeschakeld door websitebeheerder");
 define("LAN_2FA_TFA_09", "TFA TOTP meerdere keren ongeldig, gebruiker ingelicht");
+define("LAN_2FA_TFA_10", "TFA Wachtwoord ongeldig");

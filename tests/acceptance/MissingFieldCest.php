@@ -23,7 +23,7 @@ class MissingFieldCest extends TwoFactorAuthTest
 		$this->dropField($I, self::SETTINGS_LINK);
 
 		$this->seeThatPasswordIsEnough($I, 'bob');
-		$this->switchOn($I);
+		$this->switchOn($I, 'bob');
 		$this->seeThatACodeIsNeeded($I, $alice['key']);
 	}
 
@@ -49,7 +49,7 @@ class MissingFieldCest extends TwoFactorAuthTest
 		$this->enterCode($I, $this->codeFor($alice['key']), 'enter-totp-disable');
 		$I->dontSee('Unknown issue occurred');
 
-		$this->switchOn($I);
+		$this->switchOn($I, 'alice');
 		$I->dontSee('Unknown issue occurred');
 		$I->dontSee('There was an error');
 	}

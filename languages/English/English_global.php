@@ -39,6 +39,9 @@ define("LAN_2FA_WRONG_CODES_2", 		"If this was not you, somebody else may know y
 define("LAN_2FA_SIGNIN_EXPIRED", "Your sign-in has expired. Please sign in again.");
 define("LAN_2FA_SIGNIN_FAILED", "Two Factor Authentication could not check whether your account needs a code, so you have not been signed in. Please try again, or contact the website administrator.");
 
+// Settings
+define("LAN_2FA_NOT_IN_SETTINGS", "Two Factor Authentication can only be switched on and off on its own page.");
+
 // Update
 define("LAN_2FA_SECRETS_NOT_MOVED", "The update of Two Factor Authentication is not finished: the members' secret keys could not be moved to their new field. Signing in still works, with codes. Please run the update again: Tools > Database > Check for Updates.");
 
@@ -52,3 +55,4 @@ define("LAN_2FA_TFA_06", "TFA Recovery Code invalid");
 define("LAN_2FA_TFA_07", "TFA Recovery Code floodlimit"); 
 define("LAN_2FA_TFA_08", "TFA Disabled by administrator");
 define("LAN_2FA_TFA_09", "TFA TOTP invalid several times, user notified");
+define("LAN_2FA_TFA_10", "TFA Password invalid");

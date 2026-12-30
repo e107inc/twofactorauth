@@ -38,7 +38,7 @@ abstract class TwoFactorAuthTest
 	{
 		$id = $I->haveMember($name, $name, $row);
 		$I->loginAsMember($name, $name);
-		$key = $this->switchOn($I);
+		$key = $this->switchOn($I, $name);
 		preg_match_all('/\b[0-9A-Z]{4}(?:-[0-9A-Z]{4}){3}\b/', $I->grabPageSource(), $recovery);
 		$I->resetAllCookies();
 
@@ -67,15 +67,21 @@ abstract class TwoFactorAuthTest
 		return (new TwoFactorAuth(new EndroidQrCodeProvider()))->getCode($key, $this->steps[$key] * 30);
 	}
 
-	/** @return string the key of the member who is signed in */
-	protected function switchOn(AcceptanceTester $I): string
+	/** @return string the key of $name, who is signed in */
+	protected function switchOn(AcceptanceTester $I, string $name): string
 	{
 		$I->amOnPage(self::SETUP);
 		$key = $this->grabKey($I);
-		$this->enterCode($I, $this->codeFor($key), 'enter-totp-enable');
+		$this->enterFirstCode($I, $this->codeFor($key), $name);
 		$I->see('has been succesfully enabled');
 
 		return $key;
+	}
+
+	protected function enterFirstCode(AcceptanceTester $I, string $code, string $password): void
+	{
+		$I->fillField('currentpassword', $password);
+		$this->enterCode($I, $code, 'enter-totp-enable');
 	}
 
 	protected function enterCode(AcceptanceTester $I, string $code, string $button): void

@@ -127,6 +127,7 @@ class tfa_class
 			TFA_08 - TFA disabled on account by administrator
 
 			TFA_09 - TFA TOTP invalid several times, user notified
+			TFA_10 - TFA password invalid while enabling TFA
 		*/
 
 		if(e107::getPlugPref('twofactorauth', 'tfa_eventlogging')) 
@@ -320,6 +321,10 @@ class tfa_class
 		if(!empty($secret))
 		{
 			$text .= e107::getForm()->hidden("secret_key", $secret);
+		}
+		if($button_name === "enter-totp-enable")
+		{
+			$text .= "<br><input type='password' class='tbox form-control' name='currentpassword' required='required' autocomplete='current-password' placeholder='".e107::getParser()->toAttribute(defset('LAN_2FA_ENTER_PASSWORD_PLACEHOLDER', "Enter your current password"))."' />";
 		}
 		$text .= "<br>";
 		$text .= e107::getForm()->button($button_name, LAN_VERIFY, $action);
@@ -610,6 +615,35 @@ class tfa_class
 		{
 			return false; 
 		}
+	}
+
+	/** @return bool whether two-factor authentication is on now */
+	public function enableWithPassword($user_id, $secret_key, $totp, $password)
+	{
+		return $this->verifyPassword($user_id, $password) && $this->processEnable($user_id, $secret_key, $totp);
+	}
+
+	/** @return bool whether this is the account's password. Wrong ones count together with wrong six-digit codes. */
+	private function verifyPassword($user_id, $password)
+	{
+		if(!$this->getAttempts()->start($user_id))
+		{
+			e107::getMessage()->addError(defset('LAN_2FA_TOO_MANY_PASSWORDS', "Too many wrong passwords or codes have been entered for this account. Please try again later."));
+			return false;
+		}
+
+		$user = e107::user($user_id);
+
+		if(!$user || e107::getUserSession()->CheckPassword($password, $user['user_loginname'], $user['user_password']) === PASSWORD_INVALID)
+		{
+			$this->tfaLog(defset('LAN_2FA_TFA_10', "TFA Password invalid"), 'Enabling TFA', E_LOG_WARNING, "TFA_10", LOG_TO_ADMIN, $this->getLogUser($user_id));
+			e107::getMessage()->addError(defset('LAN_2FA_INCORRECT_PASSWORD', "The password is incorrect. If you sign in through another service, you need a password for this website first: sign out and use the link for a forgotten password, or ask an administrator to set one. A main administrator sets one in the administration area instead."));
+			return false;
+		}
+
+		$this->getAttempts()->withdraw();
+
+		return true;
 	}
 
 	public function processEnable($user_id, $secret_key, $totp)
