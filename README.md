@@ -37,5 +37,16 @@ It makes use of the [TwoFactorAuth Library by RobThree](https://github.com/RobTh
 ## Translation ##
 * In case you want to translate this plugin to your language, please [fork this Github repository](https://help.github.com/articles/fork-a-repo) and submit a [pull-request](https://help.github.com/articles/using-pull-requests).
 
+## Tests ##
+The tests click through the plugin's pages on a site that [e107's own test tool](https://github.com/e107inc/e107/tree/master/e107_tests) sets up. It needs Docker. In a checkout of e107 with this plugin in `e107_plugins/twofactorauth`, link them into e107's tests, then run them:
+
+```sh
+mkdir e107_tests/tests/acceptance/twofactorauth
+ln -sr e107_plugins/twofactorauth/tests/acceptance/*Cest.php e107_tests/tests/acceptance/twofactorauth/
+e107_tests/bin/e107-tests up --php 8.2
+e107_tests/bin/e107-tests run acceptance tests/acceptance/twofactorauth
+e107_tests/bin/e107-tests down
+```
+
 ## Changelog ##
 See the **releases** section [here](https://github.com/e107inc/twofactorauth/releases)

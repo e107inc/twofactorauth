@@ -1,0 +1,92 @@
+<?php
+
+namespace E107\Plugins\twofactorauth\Tests\Acceptance;
+
+use AcceptanceTester;
+use E107\Plugins\twofactorauth\Tests\TwoFactorAuthTest;
+
+require_once(__DIR__.'/../_support/TwoFactorAuthTest.php');
+
+/** Switching two-factor authentication on, from the first look at the QR code to the code that confirms it. */
+class SetupCest extends TwoFactorAuthTest
+{
+	const WRONG = 'abcdef';
+
+	public function _before(AcceptanceTester $I)
+	{
+		parent::_before($I);
+
+		$I->haveMember('alice', 'alice');
+		$I->loginAsMember('alice', 'alice');
+	}
+
+	public function theKeyStaysAfterAWrongCode(AcceptanceTester $I)
+	{
+		$I->amOnPage(self::SETUP);
+		$key = $this->grabKey($I);
+		$picture = $I->grabAttributeFrom('img.center-block', 'src');
+
+		$this->enterCode($I, self::WRONG, 'enter-totp-enable');
+
+		$I->see('The 6-digit code you entered is incorrect');
+		$I->assertSame($key, $this->grabKey($I));
+		$I->assertSame($picture, $I->grabAttributeFrom('img.center-block', 'src'));
+
+		$this->enterCode($I, $this->codeFor($key), 'enter-totp-enable');
+
+		$I->see('has been succesfully enabled');
+	}
+
+	public function openingThePageAgainGivesAnotherKey(AcceptanceTester $I)
+	{
+		$I->amOnPage(self::SETUP);
+		$first = $this->grabKey($I);
+		$this->enterCode($I, self::WRONG, 'enter-totp-enable');
+
+		$I->amOnPage(self::SETUP);
+		$I->assertNotSame($first, $this->grabKey($I));
+
+		$this->enterCode($I, $this->codeFor($first), 'enter-totp-enable');
+		$I->see('The 6-digit code you entered is incorrect');
+	}
+
+	public function theKeyOfAFinishedSetupIsGone(AcceptanceTester $I)
+	{
+		$first = $this->switchOn($I);
+		$I->amOnPage(self::SETUP);
+		$this->enterCode($I, $this->codeFor($first), 'enter-totp-disable');
+		$I->see('has been succesfully disabled');
+
+		$this->sendCodeWithoutOpeningThePage($I, $this->codeFor($first));
+		$I->see('The 6-digit code you entered is incorrect');
+	}
+
+	public function anotherMemberInTheSameBrowserCannotFinishTheSetup(AcceptanceTester $I)
+	{
+		$bob = $I->haveMember('bob', 'bob');
+		$I->resetAllCookies();
+		$I->loginAsAdmin();
+		$I->amOnPage(self::SETUP);
+		$key = $this->grabKey($I);
+
+		$I->sendPostRequest('/e107_admin/users.php?mode=main&action=list', array(
+			'useraction' => 'loginas',
+			'userid'     => $bob,
+			'e-token'    => $I->grabFreshAdminToken('/e107_admin/users.php'),
+		));
+
+		$this->sendCodeWithoutOpeningThePage($I, $this->codeFor($key));
+		$I->seeInSource('bob');
+		$I->see('The 6-digit code you entered is incorrect');
+	}
+
+	private function sendCodeWithoutOpeningThePage(AcceptanceTester $I, string $code): void
+	{
+		$I->amOnPage('/usersettings.php');
+		$I->sendPostRequest(self::SETUP, array(
+			'totp'              => $code,
+			'enter-totp-enable' => '1',
+			'e-token'           => $I->grabToken(),
+		));
+	}
+}

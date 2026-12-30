@@ -1,0 +1,54 @@
+<?php
+
+namespace E107\Plugins\twofactorauth\Tests;
+
+use AcceptanceTester;
+use RobThree\Auth\Providers\Qr\EndroidQrCodeProvider;
+use RobThree\Auth\TwoFactorAuth;
+
+require_once(__DIR__.'/../../vendor/autoload.php');
+
+/** A site with the plugin installed, until the test ends. */
+abstract class TwoFactorAuthTest
+{
+	const SETUP = '/e107_plugins/twofactorauth/setup.php';
+
+	public function _before(AcceptanceTester $I)
+	{
+		$I->havePluginInstalled('twofactorauth');
+	}
+
+	public function _after(AcceptanceTester $I)
+	{
+		$I->dropPluginInstall('twofactorauth');
+	}
+
+	/** The key as the setup page prints it for typing into an app. */
+	protected function grabKey(AcceptanceTester $I): string
+	{
+		return str_replace(' ', '', $I->grabTextFrom('p.font-italic'));
+	}
+
+	/** What an authenticator app that holds $key shows now. */
+	protected function codeFor(string $key): string
+	{
+		return (new TwoFactorAuth(new EndroidQrCodeProvider()))->getCode($key);
+	}
+
+	/** @return string the key of the member who is signed in */
+	protected function switchOn(AcceptanceTester $I): string
+	{
+		$I->amOnPage(self::SETUP);
+		$key = $this->grabKey($I);
+		$this->enterCode($I, $this->codeFor($key), 'enter-totp-enable');
+		$I->see('has been succesfully enabled');
+
+		return $key;
+	}
+
+	protected function enterCode(AcceptanceTester $I, string $code, string $button): void
+	{
+		$I->fillField('totp', $code);
+		$I->click('button[name='.$button.']');
+	}
+}
