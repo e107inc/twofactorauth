@@ -508,8 +508,11 @@ class tfa_class
 
 				unset($codes[$key]);
 
-				$codes_array_hashed = serialize($codes);
-				e107::getUserExt()->set($user_id, tfa_secret::RECOVERY_CODES_FIELD, $codes_array_hashed, 'array'); 
+				if(!$this->replaceRecoveryCodes($user_id, $codes_serialized, serialize($codes)))
+				{
+					$this->tfaDebug(__LINE__." ".__METHOD__.": The recovery codes could not be replaced: another request has changed them, or the database gave no answer. Refusing this one.");
+					return false;
+				}
 
 				// Notify user that a recovery code was used, and inform of how many recovery codes are left. 
 				$this->tfaDebug(__LINE__." ".__METHOD__.": Notifying user of successful login with recovery code");
@@ -574,6 +577,15 @@ class tfa_class
 			    continue; 
 			}   
 		}
+	}
+
+	/** @return bool false when the member's codes are no longer $before */
+	private function replaceRecoveryCodes($user_id, $before, $after)
+	{
+		return e107::getDb('twofactorauth')->db_Query(array(
+			'PREPARE' => "UPDATE `".MPREFIX."user_extended` SET ".tfa_secret::RECOVERY_CODES_FIELD." = :after WHERE user_extended_id = :user_id AND ".tfa_secret::RECOVERY_CODES_FIELD." = :before",
+			'EXECUTE' => array('user_id' => (int) $user_id, 'before' => $before, 'after' => $after),
+		)) > 0;
 	}
 
 	public function processRecoveryCode($user_id, $recovery_code)
