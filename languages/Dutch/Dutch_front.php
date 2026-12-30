@@ -18,6 +18,7 @@ define("LAN_2FA_ENTER_TOTP_PLACEHOLDER", 	"Voer de 6-cijferige code in");
 define("LAN_2FA_FALLBACK_CONTACT", 			"Als je niet de juiste authenticatiecode kunt opgeven, neem dan contact op met de websitebeheerder.");
 define("LAN_2FA_FALLBACK_INSTRUCTIONS", 	"Als je niet de juiste authenticatiecode kunt opgeven, klik dan [hier] om een herstelcode te gebruiken. Mocht dat niet werken, neem dan contact op met de websitebeheerder.");
 define("LAN_2FA_INCORRECT_TOTP", 			"De ingevoerde 6-cijferige code is onjuist! Probeer het opnieuw.");
+define("LAN_2FA_TOO_MANY_CODES", 			"Er zijn te veel onjuiste codes ingevoerd voor dit account. Probeer het later opnieuw.");
 
 define("LAN_2FA_DATABASE_ERROR", 			"Er is een onbekend probleem opgetreden met betrekking tot de database. Neem dan contact op met de websitebeheerder.");
 

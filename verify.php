@@ -88,7 +88,7 @@ if(isset($_POST))
 	{
 		if(!$tfa_class->processLogin($user_id, $totp))
 		{
-			e107::getMessage()->addError(LAN_2FA_INCORRECT_TOTP); 
+			e107::getMessage()->addError($tfa_class->getCodeError()); 
 		}
 	}
 
@@ -98,7 +98,7 @@ if(isset($_POST))
 
 		if(!$tfa_class->processFpw($user_id, $totp))
 		{
-			e107::getMessage()->addError(LAN_2FA_INCORRECT_TOTP); 
+			e107::getMessage()->addError($tfa_class->getCodeError()); 
 		}
 		// else
 		// {

@@ -30,6 +30,11 @@ define("LAN_2FA_RECOVERY_CODE_USED_INVALID_2", 		"Er is geen actie van jou nodig
 define("LAN_2FA_RECOVERY_CODE_REACHED_FAILLIMIT", 	"TwoFactorAuth: Meer dan [x] mislukte pogingen om in te loggen met een herstelcode.");
 define("LAN_2FA_RECOVERYCODES_NOT_GENERATED_YET", 	"Er zijn nog geen herstelcodes aangemaakt. Schakel twee-factor-authenticatie uit en weer in om deze te genereren.");
 
+// Onjuiste codes
+define("LAN_2FA_WRONG_CODES_TITLE", 	"Onjuiste codes voor twee-factor-authenticatie op jouw account");
+define("LAN_2FA_WRONG_CODES_1", 		"Er zijn binnen een dag meerdere onjuiste 6-cijferige codes ingevoerd voor jouw account, de laatste op [x] vanaf het IP adres [y]. Na te veel onjuiste codes worden er een tijdje geen codes geaccepteerd.");
+define("LAN_2FA_WRONG_CODES_2", 		"Als je dit niet zelf hebt gedaan, dan kent iemand anders je wachtwoord. Wijzig het zo snel mogelijk.");
+
 // Update
 define("LAN_2FA_SECRETS_NOT_MOVED", "De update van twee-factor-authenticatie is niet voltooid: de geheime sleutels van de leden konden niet naar hun nieuwe veld worden verplaatst. Inloggen werkt nog steeds, met codes. Voer de update opnieuw uit via het onderdeel Database, waar je op updates kunt controleren.");
 
@@ -41,4 +46,5 @@ define("LAN_2FA_TFA_04", "TFA TOTP ongeldig");
 define("LAN_2FA_TFA_05", "TFA Herstelcode geldig"); 
 define("LAN_2FA_TFA_06", "TFA Herstelcode ongeldig"); 
 define("LAN_2FA_TFA_07", "TFA Herstelcode blokkade"); 
-define("LAN_2FA_TFA_08", "TFA Uitgeschakeld door websitebeheerder"); 
+define("LAN_2FA_TFA_08", "TFA Uitgeschakeld door websitebeheerder");
+define("LAN_2FA_TFA_09", "TFA TOTP meerdere keren ongeldig, gebruiker ingelicht");

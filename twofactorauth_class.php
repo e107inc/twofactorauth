@@ -13,10 +13,13 @@ use \RobThree\Auth\TwoFactorAuth;
 use \RobThree\Auth\Providers\Qr\EndroidQrCodeProvider;
 
 require_once(__DIR__.'/tfa_secret.php');
+require_once(__DIR__.'/tfa_attempts.php');
 
 class tfa_class
 {
 	private $secrets;
+	private $attempts;
+	private $codeError = '';
 
 	/** @return tfa_secret */
 	public function getSecrets()
@@ -27,6 +30,25 @@ class tfa_class
 		}
 
 		return $this->secrets;
+	}
+
+	private function getAttempts()
+	{
+		if($this->attempts === null)
+		{
+			$db = e107::getDb('twofactorauth');
+			$db->setLanguage('');
+
+			$this->attempts = new tfa_attempts($db, e107::getIPHandler()->getIP());
+		}
+
+		return $this->attempts;
+	}
+
+	/** @return string why the last six-digit code was refused, to show to the visitor */
+	public function getCodeError()
+	{
+		return $this->codeError === '' ? LAN_2FA_INCORRECT_TOTP : $this->codeError;
 	}
 
 	// If enabled, write debug messages to debug file 
@@ -56,12 +78,22 @@ class tfa_class
 			TFA_07 - TFA recovery code floodlimit
 
 			TFA_08 - TFA disabled on account by administrator
+
+			TFA_09 - TFA TOTP invalid several times, user notified
 		*/
 
 		if(e107::getPlugPref('twofactorauth', 'tfa_eventlogging')) 
 		{
 			e107::getLog()->add($title, $details, $type, $code, $target, $userData);
 		}
+	}
+
+	/** @return array the account for {@see tfa_class::tfaLog()}, without its last known address: core would log that one instead of the visitor's */
+	private function getLogUser($user_id)
+	{
+		$user = e107::user($user_id);
+
+		return array('user_id' => $user_id, 'user_name' => $user['user_name']);
 	}
 	
 	public function init($data, $eventname)
@@ -183,6 +215,13 @@ class tfa_class
 
 	private function verifyTotp($user_id, $totp)
 	{
+		if(!$this->getAttempts()->start($user_id))
+		{
+			$this->tfaDebug(__LINE__." ".__METHOD__.": No tries left for User ID ".$user_id.". The code is not checked.");
+			$this->codeError = defset('LAN_2FA_TOO_MANY_CODES', "Too many wrong codes have been entered for this account. Please try again later.");
+			return false;
+		}
+
 		$tfa_library = new TwoFactorAuth(new EndroidQrCodeProvider());
 
 		// Retrieve secret_key of this user, stored in the database
@@ -196,11 +235,22 @@ class tfa_class
 		if($tfa_library->verifyCode($secret_key, $totp, 2) === true) 
 		{
 			$this->tfaDebug(__LINE__." ".__METHOD__.": The TOTP code that was entered, is correct");
+			$this->getAttempts()->withdraw();
 			return true;
 		}
 		else
 		{
 			$this->tfaDebug(__LINE__." ".__METHOD__.": The TOTP code that was entered, is INCORRECT");
+
+			if($this->getAttempts()->isWarningDue($user_id))
+			{
+				$this->tfaLog(defset('LAN_2FA_TFA_09', "TFA TOTP invalid several times, user notified"), '', E_LOG_WARNING, "TFA_09", LOG_TO_ADMIN, $this->getLogUser($user_id));
+				e107::getEvent()->trigger('twofactorauth_wrong_codes', array(
+					'user_id' => $user_id,
+					'user_ip' => e107::getIPHandler()->getIP(true),
+				));
+			}
+
 			return false; 
 		}
 	}
@@ -234,7 +284,7 @@ class tfa_class
 		if($this->verifyTotp($user_id, $totp))
 		{
 			e107::getLog()->addDebug(__LINE__." ".__METHOD__.": LOGIN - TOTP is correct, continue logging in");
-			$this->tfaLog(LAN_2FA_TFA_03, 'Login', E_LOG_INFORMATIVE, "TFA_03", LOG_TO_ADMIN, e107::user(USERID)); 
+			$this->tfaLog(LAN_2FA_TFA_03, 'Login', E_LOG_INFORMATIVE, "TFA_03", LOG_TO_ADMIN, $this->getLogUser($user_id)); 
 			
 			// Continue processing login 
 			$user = e107::user($user_id);
@@ -267,27 +317,18 @@ class tfa_class
 		else
 		{
 			$this->tfaDebug(__LINE__." ".__METHOD__.": LOGIN - TOTP is incorrect. Return false");
-			$this->tfaLog(LAN_2FA_TFA_04, 'Upon login', E_LOG_WARNING, "TFA_04", LOG_TO_ADMIN, e107::user(USERID)); 
+			$this->tfaLog(LAN_2FA_TFA_04, 'Upon login', E_LOG_WARNING, "TFA_04", LOG_TO_ADMIN, $this->getLogUser($user_id)); 
 
 			return false; 
 		}
 	}
 
+	/** Core's forgotten-password page can't be continued from here yet, so no code is checked. */
 	public function processFpw($user_id, $totp)
 	{
-		$this->tfaDebug(__LINE__." ".__METHOD__.": Start processing FPW");
-			
-		if($this->verifyTotp($user_id, $totp))
-		{
-			$this->tfaDebug(__LINE__." ".__METHOD__.": FPW - TOTP is correct, return true");
-			//return true; // TODO - hook back into fpw process somehow, just like validLogin();
-		}
-		// The entered TOTP is INCORRECT
-		else
-		{
-			$this->tfaDebug(__LINE__." ".__METHOD__.": FPW - TOTP is incorrect. Return false");
-			return false;
-		}
+		$this->tfaDebug(__LINE__." ".__METHOD__.": FPW is not supported. Return false");
+
+		return false; // TODO - hook back into fpw process somehow, just like validLogin();
 	}
 
 	private function verifyRecoveryCode($user_id, $recovery_code)
@@ -485,8 +526,10 @@ class tfa_class
 			return false; 
 		}
 
+		$this->getAttempts()->clear($user_id);
+
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Secret key has been added to the EUF");
-		$this->tfaLog(LAN_2FA_TFA_01, '', E_LOG_INFORMATIVE, "TFA_01", LOG_TO_ADMIN, e107::user(USERID)); 
+		$this->tfaLog(LAN_2FA_TFA_01, '', E_LOG_INFORMATIVE, "TFA_01", LOG_TO_ADMIN, $this->getLogUser($user_id)); 
 
 		return true; 
 	}
@@ -571,18 +614,11 @@ class tfa_class
 	{
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Start disabling TFA");
 
-		$tfa_library = new TwoFactorAuth(new EndroidQrCodeProvider());
-
-		// Retrieve secret_key of this user, stored in the database
-		$secret_key = $this->getSecrets()->get($user_id);
-
-		// Verify code
-		if($tfa_library->verifyCode($secret_key, $totp, 2) === false) 
+		if(!$this->verifyTotp($user_id, $totp))
 		{
-			$this->tfaDebug(__LINE__." ".__METHOD__.": Entered TOTP is incorrect: ".$totp);
-			$this->tfaLog(LAN_2FA_TFA_04, 'Upon disable', E_LOG_WARNING, "TFA_04", LOG_TO_ADMIN, e107::user(USERID)); 
+			$this->tfaLog(LAN_2FA_TFA_04, 'Upon disable', E_LOG_WARNING, "TFA_04", LOG_TO_ADMIN, $this->getLogUser($user_id)); 
 
-			e107::getMessage()->addError(LAN_2FA_INCORRECT_TOTP);
+			e107::getMessage()->addError($this->getCodeError());
 			return false; 
 		}
 
@@ -603,7 +639,7 @@ class tfa_class
 		}
 
 		$this->tfaDebug(__LINE__." ".__METHOD__.": secret_key and recovery codes have been removed from EUF field");
-		$this->tfaLog(LAN_2FA_TFA_02, '', E_LOG_INFORMATIVE, "TFA_02", LOG_TO_ADMIN, e107::user(USERID)); 
+		$this->tfaLog(LAN_2FA_TFA_02, '', E_LOG_INFORMATIVE, "TFA_02", LOG_TO_ADMIN, $this->getLogUser($user_id)); 
 
 		return true; 
 	}

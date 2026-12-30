@@ -43,6 +43,12 @@ class twofactorauth_event
 			'function'	=> "recovery_code_used",
 		);
 
+		// Several wrong six-digit codes have been entered for an account
+		$event[] = array(
+			'name'		=> "twofactorauth_wrong_codes", 
+			'function'	=> "wrong_codes",
+		);
+
 		return $event;
 	}
 
@@ -97,6 +103,28 @@ class twofactorauth_event
 		}
 
 
+		$this->send_notification($userdata, $subject, $message);
+
+		$this->tfa_class->tfaDebug(__LINE__." ".__FILE__.": Recovery code notification email sent");
+	}
+
+	function wrong_codes($data, $eventname)
+	{
+		$subject = defset('LAN_2FA_WRONG_CODES_TITLE', "Wrong Two Factor Authentication codes for your account");
+
+		$message = e107::getParser()->lanVars(
+			defset('LAN_2FA_WRONG_CODES_1', "Several wrong 6-digit codes have been entered for your account within a day, the last one at [x] from IP address [y]. After too many of them, no codes are accepted for a while."),
+			array('x' => e107::getDate()->convert_date(time(), 'long'), 'y' => $data["user_ip"]),
+			true
+		);
+		$message .= "<br><br>";
+		$message .= defset('LAN_2FA_WRONG_CODES_2', "If this was not you, somebody else knows your password. Please change it as soon as possible.");
+
+		$this->send_notification(e107::user($data['user_id']), $subject, $message);
+	}
+
+	private function send_notification($userdata, $subject, $message)
+	{
 		$eml = array(
 			'subject' 		=> $subject,
 			'sender_name'	=> SITENAME,
@@ -106,7 +134,5 @@ class twofactorauth_event
 		);
 
 		e107::getEmail()->sendEmail($userdata["user_email"], $userdata["user_name"], $eml);
-
-		$this->tfa_class->tfaDebug(__LINE__." ".__FILE__.": Recovery code notification email sent");
 	}
 } 
