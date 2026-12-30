@@ -36,11 +36,30 @@ class tfa_pending
 	 */
 	public function start($user_id, $eventname, $page)
 	{
+		$this->end();
 		$this->session->set('user_id', $user_id);
 		$this->session->set('eventname', $eventname);
 		$this->session->set('previous_page', $page);
 		$this->session->set('started', time());
 		$this->session->set('password', $this->getPasswordMark($user_id));
+	}
+
+	/**
+	 * Note that it couldn't be found out whether the visitor's account needs a code.
+	 *
+	 * @param string $page where the visitor signed in
+	 */
+	public function fail($page)
+	{
+		$this->end();
+		$this->session->set('has_failed', true);
+		$this->session->set('previous_page', $page);
+	}
+
+	/** @return bool */
+	public function hasFailed()
+	{
+		return (bool) $this->session->get('has_failed');
 	}
 
 	/** @return bool whether the one that is waiting has waited too long, or the account's password has changed since */

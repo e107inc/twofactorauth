@@ -70,13 +70,24 @@ class twofactorauth_event
 		}
 		catch(\Throwable $e)
 		{
-			trigger_error('TwoFactorAuth: '.$e->getMessage(), E_USER_WARNING);
-			e107::getMessage()->addError(defset('LAN_2FA_SIGNIN_FAILED', "Two Factor Authentication could not check whether your account needs a code, so you have not been signed in. Please try again, or contact the website administrator."));
+			error_log('TwoFactorAuth: '.$e->getMessage());
 
-			return true;
+			return $this->refuse();
 		}
 
 		return false;
+	}
+
+	private function refuse()
+	{
+		try
+		{
+			return $this->tfa_class->refuse();
+		}
+		catch(\Throwable $e)
+		{
+			exit($this->tfa_class->getFailedMessage());
+		}
 	}
 
 	function recovery_code_used($data, $eventname)

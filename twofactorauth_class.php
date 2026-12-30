@@ -64,10 +64,10 @@ class tfa_class
 		return $this->pending;
 	}
 
-	/** @return string the page to sign in on again if the visitor's sign-in has expired, otherwise '' */
-	public function getExpiredPage()
+	/** @return string the page to sign in on again if the visitor's sign-in has expired or failed, otherwise '' */
+	public function getRetryPage()
 	{
-		if(!$this->getPending()->hasExpired())
+		if(!$this->getPending()->hasFailed() && !$this->getPending()->hasExpired())
 		{
 			return '';
 		}
@@ -76,9 +76,20 @@ class tfa_class
 	}
 
 	/** @return string */
-	public function getExpiredMessage()
+	public function getRetryMessage()
 	{
+		if($this->getPending()->hasFailed())
+		{
+			return $this->getFailedMessage();
+		}
+
 		return defset('LAN_2FA_SIGNIN_EXPIRED', "Your sign-in has expired. Please sign in again.");
+	}
+
+	/** @return string */
+	public function getFailedMessage()
+	{
+		return defset('LAN_2FA_SIGNIN_FAILED', "Two Factor Authentication could not check whether your account needs a code, so you have not been signed in. Please try again, or contact the website administrator.");
 	}
 
 	/** @return string why the last six-digit code was refused, to show to the visitor */
@@ -170,8 +181,30 @@ class tfa_class
 		$this->getPending()->start($user_id, $eventname, $this->getLandingPage(e_REQUEST_URL));
 
 		// Redirect to page to enter TOTP 
-		$url = $this->getPageUrl('verify'); 
-		e107::redirect($url);
+		return $this->stopOnVerifyPage();
+	}
+
+	/** Stop a sign-in and tell the visitor that it has failed. Returns like {@see tfa_class::stopOnVerifyPage()}. */
+	public function refuse()
+	{
+		$this->getPending()->fail($this->getLandingPage(e_REQUEST_URL));
+
+		return $this->stopOnVerifyPage();
+	}
+
+	/**
+	 * Send the visitor to the page for the code and end the request.
+	 *
+	 * @return bool true, on the command line only
+	 */
+	private function stopOnVerifyPage()
+	{
+		e107::redirect($this->getPageUrl('verify'));
+
+		if(!e107::isCli())
+		{
+			exit;
+		}
 
 		return true;
 	}
@@ -371,7 +404,7 @@ class tfa_class
 		if(!$this->getPending()->isSignInTo($user_id))
 		{
 			$this->tfaDebug(__LINE__." ".__METHOD__.": No sign-in to User ID ".$user_id." is waiting for a code");
-			$this->codeError = $this->getExpiredMessage();
+			$this->codeError = $this->getRetryMessage();
 			return false;
 		}
 

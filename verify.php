@@ -27,10 +27,10 @@ require_once(e_PLUGIN."twofactorauth/twofactorauth_class.php");
 $tfa_class = new tfa_class();
 
 $session_user_id 		= $tfa_class->getPending()->getUserId();
-$expired_page 			= USER ? '' : $tfa_class->getExpiredPage();
+$retry_page 			= USER ? '' : $tfa_class->getRetryPage();
 
 // No need to access this file directly or when already logged in. 
-if((empty($session_user_id) && $expired_page === '') || USER)
+if((empty($session_user_id) && $retry_page === '') || USER)
 {
 	$tfa_class->tfaDebug(__LINE__." ".__FILE__.": session_user_id: ".$session_user_id);
 
@@ -59,7 +59,7 @@ e107::lan('twofactorauth', false, true);
 $caption = LAN_2FA_TITLE." - ".LAN_VERIFY;
 e107::title($caption);
 
-if($tfa_class->isSiteClosed() || $expired_page !== '')
+if($tfa_class->isSiteClosed() || $retry_page !== '')
 {
 	define('e_IFRAME', true);
 }
@@ -67,10 +67,10 @@ if($tfa_class->isSiteClosed() || $expired_page !== '')
 require_once(HEADERF);
 $text = "";
 
-if($expired_page !== '')
+if($retry_page !== '')
 {
-	e107::getMessage()->addWarning($tfa_class->getExpiredMessage());
-	$text = "<p><a class='btn btn-primary' href='".e107::getParser()->toAttribute($expired_page)."'>".LAN_LOGIN."</a></p>";
+	e107::getMessage()->addWarning($tfa_class->getRetryMessage());
+	$text = "<p><a class='btn btn-primary' href='".e107::getParser()->toAttribute($retry_page)."'>".LAN_LOGIN."</a></p>";
 	e107::getRender()->tablerender($caption, e107::getMessage()->render().$text);
 
 	require_once(FOOTERF);
