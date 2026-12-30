@@ -229,7 +229,7 @@ class twofactorauth_ui extends e_admin_ui
 			// Process disabling 2FA for a specific user
 	        if(vartrue($_POST['disable_tfa']))
 			{
-				$user_id = key($_POST['disable_tfa']);
+				$user_id = (int) key($_POST['disable_tfa']);
 				$this->disableTfa($user_id);
 			}
 
