@@ -13,6 +13,9 @@ abstract class TwoFactorAuthTest
 {
 	const SETUP = '/e107_plugins/twofactorauth/setup.php';
 
+	/** @var int[] the time step of the last code that {@see TwoFactorAuthTest::codeFor()} gave for each key */
+	private $steps = array();
+
 	public function _before(AcceptanceTester $I)
 	{
 		$I->havePluginInstalled('twofactorauth');
@@ -56,10 +59,12 @@ abstract class TwoFactorAuthTest
 		return str_replace(' ', '', $I->grabTextFrom('p.font-italic'));
 	}
 
-	/** What an authenticator app that holds $key shows now. */
+	/** What an authenticator app that holds $key shows about now. Each call gives a later code, up to four within half a minute, because the plugin accepts each one once. */
 	protected function codeFor(string $key): string
 	{
-		return (new TwoFactorAuth(new EndroidQrCodeProvider()))->getCode($key);
+		$this->steps[$key] = max(intdiv(time(), 30) - 1, ($this->steps[$key] ?? 0) + 1);
+
+		return (new TwoFactorAuth(new EndroidQrCodeProvider()))->getCode($key, $this->steps[$key] * 30);
 	}
 
 	/** @return string the key of the member who is signed in */

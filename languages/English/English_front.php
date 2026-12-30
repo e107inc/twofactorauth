@@ -18,6 +18,7 @@ define("LAN_2FA_ENTER_TOTP_PLACEHOLDER", 	"Enter the 6-digit code");
 define("LAN_2FA_FALLBACK_CONTACT", 			"If you are unable to provide the correct authentication code, please contact the website administrator.");
 define("LAN_2FA_FALLBACK_INSTRUCTIONS", 	"If you are unable to provide the correct authentication code, click [here] to use a recovery code. If that does not work, please contact the website administrator.");
 define("LAN_2FA_INCORRECT_TOTP", 			"The 6-digit code you entered is incorrect! Please try again.");
+define("LAN_2FA_USED_TOTP", 				"This 6-digit code has already been used. Please wait until your app shows the next one.");
 define("LAN_2FA_TOO_MANY_CODES", 			"Too many wrong codes have been entered for this account. Please try again later.");
 
 define("LAN_2FA_DATABASE_ERROR", 			"Unknown issue occurred related to the database. Please contact the website administrator.");

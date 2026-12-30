@@ -232,10 +232,18 @@ class tfa_class
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Entered TOTP: ".$totp);
 		
 		// Check if the entered TOTP is correct. 
-		if($tfa_library->verifyCode($secret_key, $totp, 2) === true) 
+		if($tfa_library->verifyCode($secret_key, $totp, 2, null, $step) === true) 
 		{
 			$this->tfaDebug(__LINE__." ".__METHOD__.": The TOTP code that was entered, is correct");
 			$this->getAttempts()->withdraw();
+
+			if(!$this->getSecrets()->useStep($user_id, $step))
+			{
+				$this->tfaDebug(__LINE__." ".__METHOD__.": The TOTP code that was entered, has been used already");
+				$this->codeError = defset('LAN_2FA_USED_TOTP', "This 6-digit code has already been used. Please wait until your app shows the next one.");
+				return false;
+			}
+
 			return true;
 		}
 		else
@@ -505,7 +513,7 @@ class tfa_class
 		$tfa_library = new TwoFactorAuth(new EndroidQrCodeProvider());
 
 		// Verify code
-		if($tfa_library->verifyCode($secret_key, $totp, 2) === false) 
+		if($tfa_library->verifyCode($secret_key, $totp, 2, null, $step) === false) 
 		{
 			$this->tfaDebug(__LINE__." ".__METHOD__.": Entered TOTP is incorrect: ".$totp);
 			$this->tfaDebug(__LINE__." ".__METHOD__.": Secret Key: ".$secret_key);
@@ -517,7 +525,7 @@ class tfa_class
 
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Entered TOTP is correct. Continue adding secret key to EUF.");
 
-		if(!$this->getSecrets()->set($user_id, $secret_key))
+		if(!$this->getSecrets()->set($user_id, $secret_key, $step))
 		{
 			$this->tfaDebug(__LINE__." ".__METHOD__.": Could not add secret key to EUF");
 			$this->tfaDebug(e107::getDb()->getLastErrorText());

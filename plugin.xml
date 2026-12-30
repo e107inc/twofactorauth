@@ -27,5 +27,6 @@
 	<extendedFields>
 		<field name="recovery_codes" type='EUF_TEXTAREA' default='' active="true" />
 		<field name="secret" type='EUF_TEXT' default='' active="true" />
+		<field name="last_step" type='EUF_INTEGER' default='0' active="true" />
 	</extendedFields>
 </e107Plugin>
