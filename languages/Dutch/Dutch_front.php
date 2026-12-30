@@ -42,6 +42,8 @@ define("LAN_2FA_TOO_MANY_PASSWORDS", 	"Er zijn te veel onjuiste wachtwoorden of 
 
 define("LAN_2FA_DISABLE_INSTRUCTIONS", 	"Om tweefactorauthenticatie voor je account [b]uit te schakelen[/b], voer je ter verificatie je zescijferige code in.");
 
+define("LAN_2FA_DISABLE_RECOVERYCODE", 	"Als je de authenticatie-app kwijt bent, voer dan een van je herstelcodes in. Mocht dat niet werken, neem dan contact op met de websitebeheerder.");
+
 define("LAN_2FA_ENABLED", 				"Twee-factor-authenticatie is met succes [b]ingeschakeld[/b]"); 
 define("LAN_2FA_DISABLED", 				"Twee-factor-authenticatie is succesvol [b]uitgeschakeld[/b]"); 
 define("LAN_2FA_DISABLED_ERROR", 		"Er is een probleem opgetreden bij het uitschakelen van twee-factor-authenticatie. Neem contact op met de websitebeheerder.");

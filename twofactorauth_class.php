@@ -40,6 +40,14 @@ class tfa_class
 		return e107::getPlugPref('twofactorauth', 'tfa_recoverycodes', 1) && $this->getSecrets()->hasField(tfa_secret::RECOVERY_CODES_FIELD);
 	}
 
+	/** @return bool whether the member can switch two-factor authentication off with a recovery code: the site allows it, and they have one left */
+	public function canDisableWithRecoveryCode($user_id)
+	{
+		return e107::getPlugPref('twofactorauth', 'tfa_recoverycodesdisable', 1)
+			&& $this->usesRecoveryCodes()
+			&& $this->unpackRecoveryCodes(e107::getUserExt()->get($user_id, tfa_secret::RECOVERY_CODES_FIELD));
+	}
+
 	private function getAttempts()
 	{
 		if($this->attempts === null)
@@ -383,7 +391,8 @@ class tfa_class
 		}
 	}
 
-	public function showRecoveryCodeInputForm()
+	/** @param string $action what the code is for, `login` or `disable` */
+	public function showRecoveryCodeInputForm($action = 'login')
 	{
 		$text = '';
 
@@ -391,7 +400,7 @@ class tfa_class
 			//"size" 		=> "small", 
 			'required' 		=> 1, 
 			'placeholder'	=> LAN_2FA_ENTER_RECOVERYCODE_PLACEHOLDER, 
-			'autofocus' 	=> true,
+			'autofocus' 	=> $action !== 'disable',
 		);
 
 		// Display form to enter recovery code
@@ -399,7 +408,7 @@ class tfa_class
 		$text .= e107::getForm()->text("recovery-code", "", 80, $form_options);
 		
 		$text .= "<br>";
-		$text .= e107::getForm()->button('enter-recovery-code', LAN_VERIFY, 'submit');
+		$text .= e107::getForm()->button('enter-recovery-code', LAN_VERIFY, $action === 'disable' ? 'delete' : 'submit');
 		$text .= e107::getForm()->close(); 
 
 		return $text; 
@@ -462,7 +471,13 @@ class tfa_class
 		return false; // TODO - hook back into fpw process somehow, just like validLogin();
 	}
 
-	private function verifyRecoveryCode($user_id, $recovery_code)
+	/**
+	 * Use a recovery code up. The caller reports a right one with {@see tfa_class::reportRecoveryCode()}, once it has done what the code is for.
+	 *
+	 * @param string $action what the code is for, `login` or `disable`
+	 * @return int|false how many codes the member has left, false when this one is refused
+	 */
+	private function verifyRecoveryCode($user_id, $recovery_code, $action)
 	{
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Start verifying recovery code");
 
@@ -481,7 +496,7 @@ class tfa_class
 		if($fails > $failLimit)
 		{
 			$this->tfaDebug(__LINE__." ".__METHOD__.": Flood protection triggered because user has reached the faillimit, banning the IP addres now.");
-			$this->tfaLog(LAN_2FA_TFA_07, '', E_LOG_WARNING, "TFA_07"); 
+			$this->tfaLog(LAN_2FA_TFA_07, 'Upon '.$action, E_LOG_WARNING, "TFA_07"); 
 			
 			$reason	= e107::getParser()->lanVars(LAN_2FA_RECOVERY_CODE_REACHED_FAILLIMIT, $failLimit);
 
@@ -500,7 +515,8 @@ class tfa_class
 
 		// Retrieve array from DB and unserialize
 		$codes_serialized = e107::getUserExt()->get($user_id, tfa_secret::RECOVERY_CODES_FIELD);
-		$codes = unserialize($codes_serialized);
+		$codes = $this->unpackRecoveryCodes($codes_serialized);
+		$recovery_code = trim($recovery_code);
 
 		// Start looping through
 		foreach ($codes as $key => $hash) 
@@ -519,22 +535,9 @@ class tfa_class
 					return false;
 				}
 
-				// Notify user that a recovery code was used, and inform of how many recovery codes are left. 
-				$this->tfaDebug(__LINE__." ".__METHOD__.": Notifying user of successful login with recovery code");
-				$this->tfaLog(LAN_2FA_TFA_05, '', E_LOG_INFORMATIVE, "TFA_05"); 
+				$this->tfaLog(LAN_2FA_TFA_05, 'Upon '.$action, E_LOG_INFORMATIVE, "TFA_05"); 
 
-				$tfa_event_data = array(
-					'user_id' 		=> $user_id, 
-					'user_ip' 		=> e107::getIPHandler()->getIP(true), 
-					'valid' 		=> true, 
-					'remaining' 	=> count($codes),
-				);
-
-				e107::getEvent()->trigger('twofactorauth_recovery_code_used', $tfa_event_data);
-
-				// Then, return true, so user can login
-				$this->tfaDebug(__LINE__." ".__METHOD__.": Returning true so user can login");
-			    return true; 
+			    return count($codes); 
 			} 
 			// No, OTP is not valid, check if it it was the last, otherwise restart the loop. 
 			else 
@@ -544,7 +547,7 @@ class tfa_class
 				{
 		       		// Yes it was the last stored OTP. So this is a definite NO. 
 		       		$this->tfaDebug(__LINE__." ".__METHOD__.": The entered recovery code is INVALID. Log it to floodprotection");
-					$this->tfaLog(LAN_2FA_TFA_06, '', E_LOG_WARNING, "TFA_06");
+					$this->tfaLog(LAN_2FA_TFA_06, 'Upon '.$action, E_LOG_WARNING, "TFA_06");
 
 		   			// Log it for floodprotection
 		   			$insert = array(
@@ -566,13 +569,7 @@ class tfa_class
 					// Notify user of invalid attempt to use recovery code
 					$this->tfaDebug(__LINE__." ".__METHOD__.": Notifying user of invalid attempt to use recovery code");
 
-					$tfa_event_data = array(
-						'user_id' 		=> $user_id, 
-						'user_ip' 		=> e107::getIPHandler()->getIP(true), 
-						'valid' 		=> false, 
-					);
-
-					e107::getEvent()->trigger('twofactorauth_recovery_code_used', $tfa_event_data);
+					$this->reportRecoveryCode($user_id, $action, array('valid' => false));
 
 		       		// Return false message
 		       		return false; 
@@ -582,6 +579,26 @@ class tfa_class
 			    continue; 
 			}   
 		}
+
+		return false;
+	}
+
+	/** Tell the member, and whoever listens to the event, that a recovery code was given. */
+	private function reportRecoveryCode($user_id, $action, $result)
+	{
+		e107::getEvent()->trigger('twofactorauth_recovery_code_used', array(
+			'user_id' => $user_id,
+			'user_ip' => e107::getIPHandler()->getIP(true),
+			'action'  => $action,
+		) + $result);
+	}
+
+	/** @return string[] the hashes of the codes a member has left */
+	private function unpackRecoveryCodes($serialized)
+	{
+		$codes = unserialize((string) $serialized, array('allowed_classes' => false));
+
+		return is_array($codes) ? $codes : array();
 	}
 
 	/** @return bool false when the member's codes are no longer $before */
@@ -603,8 +620,11 @@ class tfa_class
 			return false;
 		}
 		
-		if($this->verifyRecoveryCode($user_id, $recovery_code))
+		$remaining = $this->verifyRecoveryCode($user_id, $recovery_code, 'login');
+
+		if($remaining !== false)
 		{
+			$this->reportRecoveryCode($user_id, 'login', array('valid' => true, 'remaining' => $remaining));
 			$this->finishSignIn($user_id);
 
 			$this->tfaDebug(__LINE__." ".__METHOD__.": This should never be reached");
@@ -758,6 +778,7 @@ class tfa_class
 
 	}
 
+	/** @return bool false when the code is refused or the database fails, with the reason in {@see e107::getMessage()} */
 	public function processDisable($user_id, $totp)
 	{
 		$this->tfaDebug(__LINE__." ".__METHOD__.": Start disabling TFA");
@@ -770,6 +791,30 @@ class tfa_class
 			return false; 
 		}
 
+		return $this->disable($user_id);
+	}
+
+	/** Uses the code up. Returns like {@see tfa_class::processDisable()}. */
+	public function disableWithRecoveryCode($user_id, $recovery_code)
+	{
+		if(!$this->canDisableWithRecoveryCode($user_id) || $this->verifyRecoveryCode($user_id, $recovery_code, 'disable') === false)
+		{
+			e107::getMessage()->addError(LAN_2FA_INCORRECT_RECOVERYCODE);
+			return false;
+		}
+
+		$isDone = $this->disable($user_id);
+
+		if(!$this->tfaActivated($user_id))
+		{
+			$this->reportRecoveryCode($user_id, 'disable', array('valid' => true, 'remaining' => 0));
+		}
+
+		return $isDone;
+	}
+
+	private function disable($user_id)
+	{
 		if(!$this->getSecrets()->set($user_id, ''))
 		{
 			$this->tfaDebug(__LINE__." ".__METHOD__.": Could not empty secret_key EUF field");

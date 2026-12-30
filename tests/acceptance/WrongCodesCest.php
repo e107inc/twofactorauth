@@ -30,9 +30,7 @@ class WrongCodesCest extends TwoFactorAuthTest
 		$alice = $this->haveMemberWithTwoFactor($I, 'alice');
 		$this->enterFiveWrongCodes($I);
 
-		$I->click('here', 'p.font-italic');
-		$I->fillField('recovery-code', $alice['recovery'][0]);
-		$I->click('button[name=enter-recovery-code]');
+		$this->followLinkAndEnterRecoveryCode($I, $alice['recovery'][0]);
 
 		$I->seeSignedInAs('alice');
 	}

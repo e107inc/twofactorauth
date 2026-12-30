@@ -42,6 +42,8 @@ define("LAN_2FA_TOO_MANY_PASSWORDS", 	"Too many wrong passwords or codes have be
 
 define("LAN_2FA_DISABLE_INSTRUCTIONS", 	"To [b]disable[/b] Two Factor Authenthication for your account, please enter your 6-digit code to verify.");
 
+define("LAN_2FA_DISABLE_RECOVERYCODE", 	"If you have lost your authenticator app, enter one of your recovery codes instead. If that does not work, please contact the website administrator.");
+
 define("LAN_2FA_ENABLED", 				"Two Factor Authenthication has been succesfully [b]enabled[/b]"); 
 define("LAN_2FA_DISABLED", 				"Two Factor Authenthication has been succesfully [b]disabled[/b]"); 
 define("LAN_2FA_DISABLED_ERROR", 		"There was an error when trying to disable Two Factor Authenthication. Please contact the website administrator."); 

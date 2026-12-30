@@ -45,6 +45,39 @@ abstract class TwoFactorAuthTest
 		return array('id' => $id, 'key' => $key, 'recovery' => $recovery[0]);
 	}
 
+	/** Let e107 write its mails to a log for {@see TwoFactorAuthTest::grabMail()} from now on, instead of sending them. */
+	protected function haveMailLog(AcceptanceTester $I): void
+	{
+		$I->haveSitePrefUntilAfter('mail_log_options', '1,1');
+		$I->haveProbe('e107_tests_tfa_mail_probe.php', <<<'PHP'
+<?php
+$_E107['allow_guest'] = true;
+require_once(__DIR__.'/class2.php');
+{{E107_TEST_PROBE_GUARD}}
+header('Content-Type: text/plain');
+echo "PROBE_OK\n";
+
+$log = e_LOG.'mailoutlog.log';
+
+if($_GET['act'] === 'clear')
+{
+	@unlink($log);
+}
+elseif(is_readable($log))
+{
+	readfile($log);
+}
+PHP
+		);
+		$I->probe('act=clear');
+	}
+
+	/** @return string the text of the mails, on one line */
+	protected function grabMail(AcceptanceTester $I): string
+	{
+		return preg_replace('/\s+/', ' ', strip_tags(quoted_printable_decode($I->grabProbe('act=read'))));
+	}
+
 	protected function submitLoginForm(AcceptanceTester $I, string $name): void
 	{
 		$I->amOnPage('/login.php');
@@ -82,6 +115,19 @@ abstract class TwoFactorAuthTest
 	{
 		$I->fillField('currentpassword', $password);
 		$this->enterCode($I, $code, 'enter-totp-enable');
+	}
+
+	/** Get from the code page to the page for recovery codes, and enter one. */
+	protected function followLinkAndEnterRecoveryCode(AcceptanceTester $I, string $code): void
+	{
+		$I->click('here', 'p.font-italic');
+		$this->enterRecoveryCode($I, $code);
+	}
+
+	protected function enterRecoveryCode(AcceptanceTester $I, string $code): void
+	{
+		$I->fillField('recovery-code', $code);
+		$I->click('button[name=enter-recovery-code]');
 	}
 
 	protected function enterCode(AcceptanceTester $I, string $code, string $button): void

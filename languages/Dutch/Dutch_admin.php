@@ -15,6 +15,9 @@ define("LAN_2FA_PREFS_ACTIVE_HELP", 	"Maakt het mogelijk om twee-factor-authenti
 define("LAN_2FA_PREFS_RECOVERY_CODES", 		"Herstelcodes");
 define("LAN_2FA_PREFS_RECOVERY_CODES_HELP", "Maakt het mogelijk voor een gebruiker om in te loggen met een eenmalige herstelcode.");
 
+define("LAN_2FA_PREFS_RECOVERY_CODES_DISABLE", 		"Uitschakelen van twee-factor-authenticatie met een herstelcode toestaan");
+define("LAN_2FA_PREFS_RECOVERY_CODES_DISABLE_HELP", 	"Maakt het mogelijk voor een gebruiker die de authenticatie-app kwijt is om twee-factor-authenticatie uit te schakelen met een herstelcode. Als dit uit staat, is daar een beheerder voor nodig. Dit heeft geen effect zolang herstelcodes uit staan.");
+
 define("LAN_2FA_PREFS_RECOVERY_CODES_ATTEMPTS", 		"Herstelcodes pogingen");
 define("LAN_2FA_PREFS_RECOVERY_CODES_ATTEMPTS_HELP", 	"Het aantal pogingen dat een gebruiker kan proberen om een geldige herstelcode in te voeren binnen 24 uur tijd. Nadat dit limiet bereikt is zal het IP adres automatisch worden geblokkeerd.");
 
