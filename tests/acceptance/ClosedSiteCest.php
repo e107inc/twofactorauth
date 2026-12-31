@@ -78,7 +78,7 @@ class ClosedSiteCest extends TwoFactorAuthTest
 			foreach (array(self::VERIFY => 'totp', self::RECOVERY => 'recovery-code') as $page => $field)
 			{
 				$I->amOnPage($page);
-				$I->seeElement('input[name='.$field.']');
+				$I->seeElement('.container input[name='.$field.']');
 				$I->dontSeeElement('.navbar');
 			}
 
