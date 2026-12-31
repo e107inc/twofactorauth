@@ -281,6 +281,36 @@ class tfa_class
 		return e107::getPref('maintainance_flag') || e107::getPref('membersonly_enabled');
 	}
 
+	/**
+	 * Leave out the site menus on a code page, the way the password reset
+	 * page does on a members-only site: e_IFRAME drops the menus, and the
+	 * header and footer put a container around the form so it keeps a
+	 * margin instead of running to the edges of the window. Call before
+	 * HEADERF. Pass true to leave the menus out on an open site as well.
+	 */
+	public function openWithoutMenus($alsoWhenOpen = false)
+	{
+		if(!$alsoWhenOpen && !$this->isSiteClosed())
+		{
+			return;
+		}
+
+		if(!defined('e_IFRAME'))
+		{
+			define('e_IFRAME', true);
+		}
+
+		if(!defined('e_IFRAME_HEADER'))
+		{
+			define('e_IFRAME_HEADER', "<div class='container'>");
+		}
+
+		if(!defined('e_IFRAME_FOOTER'))
+		{
+			define('e_IFRAME_FOOTER', '</div>');
+		}
+	}
+
 	/** The address of the page `verify` or `recovery` that works for a guest; on a closed site that is the file itself, because index.php turns guests away. */
 	public function getPageUrl($page)
 	{

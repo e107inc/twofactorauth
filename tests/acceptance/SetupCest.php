@@ -77,6 +77,7 @@ class SetupCest extends TwoFactorAuthTest
 
 		$this->enterFirstCode($I, $this->codeFor($first), 'alice');
 		$I->see('The 6-digit code you entered is incorrect');
+		$I->see("If this isn't the QR code you scanned, delete the entry in your app and scan this one.");
 	}
 
 	public function theKeyOfAFinishedSetupIsGone(AcceptanceTester $I)

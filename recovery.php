@@ -68,10 +68,7 @@ e107::lan('twofactorauth', false, true);
 $caption = LAN_2FA_TITLE." - ".LAN_2FA_RECOVERY;
 e107::title($caption);
 
-if($tfa_class->isSiteClosed())
-{
-	define('e_IFRAME', true);
-}
+$tfa_class->openWithoutMenus();
 
 require_once(HEADERF);
 $text = "";

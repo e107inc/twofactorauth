@@ -160,6 +160,7 @@ if(!$tfaActivated)
 	$text .= '<div class="d-flex justify-content-center"><img class="center-block" src="' . $tfa_library->getQRCodeImageAsDataUri($label, $secret_key) . '"></div><br>';
 	$text .= '<p class="text-center font-italic">'.chunk_split($secret_key, 4, ' ').'</p>';
 	$text .= '<p>'.LAN_2FA_ENABLE_INSTRUCTIONS2.'</p>';
+	$text .= '<p>'.defset('LAN_2FA_ENABLE_QR_HINT', "If this isn't the QR code you scanned, delete the entry in your app and scan this one.").'</p>';
 
 	$text .= $tfa_class->showTotpInputForm('enable'); 
 

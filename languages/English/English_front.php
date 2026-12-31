@@ -35,6 +35,7 @@ define("LAN_2FA_RECOVERYCODES_GENERATED_ERROR", 	"There was an error generating 
 // Setup
 define("LAN_2FA_ENABLE_INSTRUCTIONS1", 	"To set up Two Factor Authenthication for your account, please use the [authenticator app] on your device to scan the QR code below or to enter the secret key manually."); // Do not remove the brackets [...] - they are used for links
 define("LAN_2FA_ENABLE_INSTRUCTIONS2", "To confirm your authenticator app is returning the correct 6-digit code, please verify the code by entering it below. After verification, Two Factor Authentication is setup for your account.");
+define("LAN_2FA_ENABLE_QR_HINT", "If this isn't the QR code you scanned, delete the entry in your app and scan this one.");
 
 define("LAN_2FA_ENTER_PASSWORD_PLACEHOLDER", "Enter your current password");
 define("LAN_2FA_INCORRECT_PASSWORD", 	"The password is incorrect. If you sign in through another service, you need a password for this website first: sign out and use the link for a forgotten password, or ask an administrator to set one. A main administrator sets one in the administration area instead.");
